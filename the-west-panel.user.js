@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West Crafting Calculator
 // @namespace    the-west-kalkulator-ingame
-// @version      1.2.8
+// @version      1.2.9
 // @description  Crafting calculator inside the game, in a movable window. Reads only data already loaded in the browser.
 // @updateURL    https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/the-west-panel.user.js
 // @downloadURL  https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/the-west-panel.user.js
@@ -29,7 +29,7 @@
 // ==/UserScript==
 
 /* =======================================================================
-   Mesterség-kalkulátor - játékbeli panel, 1.2.8
+   Mesterség-kalkulátor - játékbeli panel, 1.2.9
 
    Mit tud:
      · mozgatható ablak a játék saját ablakkeretében
@@ -1164,7 +1164,7 @@ const SZOVEG = {
 (function () {
     "use strict";
 
-    const VERZIO = "1.2.8";
+    const VERZIO = "1.2.9";
     /* Építésbélyeg. NEM kerül a @version sorba, tehát a frissítésellenőrzést
        nem érinti: az csak a @version sort olvassa. Csak arra való, hogy a
        tesztképernyőképekről egyértelmű legyen, melyik építés látszik.
@@ -1182,10 +1182,10 @@ const SZOVEG = {
        fajlban az ELSO, a kiolvaso a legelso elofordulast keresi. */
     /* VALTOZASOK KEZDETE */
     const VALTOZASOK = {
-        "hu": ["Ha a láncban egy zárolt köztes termékből kellene gyártani, a panel nem ajánlja fel a gyártást, hanem kiírja, hogy most nem gyártható.", "A nyitógomb telefonon is húzható, és mindig a képernyőn belül marad.", "Telefonon a receptlista választás után nem ugrik vissza a tetejére."],
-        "en": ["If a locked intermediate product would have to be crafted in the chain, the panel no longer offers crafting and shows that it cannot be crafted right now.", "The open button can now be dragged on phones too, and it always stays on screen.", "On phones, the recipe list no longer jumps back to the top after a selection."],
-        "de": ["Wenn in der Kette ein gesperrtes Zwischenprodukt hergestellt werden müsste, bietet das Panel die Herstellung nicht an und zeigt, dass sie gerade nicht möglich ist.", "Der Öffnen-Knopf lässt sich jetzt auch am Handy verschieben und bleibt immer im Bildschirm.", "Am Handy springt die Rezeptliste nach einer Auswahl nicht mehr nach oben."],
-        "pl": ["Jeśli w łańcuchu trzeba by wytworzyć zablokowany produkt pośredni, panel nie proponuje wytwarzania, tylko pokazuje, że teraz nie można wytworzyć.", "Przycisk otwierania można teraz przesuwać także na telefonie i zawsze pozostaje na ekranie.", "Na telefonie lista receptur po wyborze nie przeskakuje już na górę."]
+        "hu": ["Karácsonykor a panel kerete nem lyukas többé: a havas keret is kitölti az ablakot."],
+        "en": ["At Christmas the panel frame no longer has holes: the snowy frame also fills the window."],
+        "de": ["Zu Weihnachten hat der Rahmen des Panels keine Lücken mehr: auch der verschneite Rahmen füllt das Fenster aus."],
+        "pl": ["W okresie świątecznym ramka panelu nie ma już dziur: śnieżna ramka również wypełnia okno."]
     };
     /* VALTOZASOK VEGE */
     /* t74: a TESZT-epito true-ra allitja: a Beallitasokban megjelenik a
@@ -5725,7 +5725,14 @@ li.collapsed > .node > .toggle::before{ content:"+" }
             for (const nev of nevek) {
                 const lista = gy.quadok[nev];
                 if (lista.length !== 1) return skinTartalek();
-                if (!/window2_border\.png/.test(skinKep(lista[0]))) return skinTartalek();
+                /* t79: unnepi keret is. MERVE (2026-12-01): karacsonykor a jatek
+                   a keretet window2_snowborder.png?16-ra csereli, ugyanazzal a
+                   749x473-as merettel es felepitessel, mint a window2_border.png?15.
+                   A regi feltetel ezt nem ismerte fel, a nyujtas elmaradt, es a
+                   nagy ablakban ismetlodo nativ keret lyukas szelt adott. Ezert
+                   barmely window2_...border.png elfogadott; mas kepnel marad a
+                   tartalek ut. */
+                if (!/window2_[a-z]*border\.png/.test(skinKep(lista[0]))) return skinTartalek();
                 quadok.push({ el: lista[0], poz: SKIN_QUAD[nev], eredeti: lista[0].getAttribute("style") });
             }
             skin = { mainDiv: fo, inset: inset, insetEredeti: inset.getAttribute("style"), quadok: quadok };
