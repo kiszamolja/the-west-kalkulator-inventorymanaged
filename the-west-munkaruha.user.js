@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West Munkaruha-választó
 // @namespace    the-west-munkaruha
-// @version      1.0.4
+// @version      1.0.5
 // @description  Gombok a munkaablakban: egy kattintással a legtöbb munkapontot, tapasztalatot, terméket vagy szerencsét adó ruha, a munka fokozatát is figyelembe véve; villám gomb a leggyorsabb ruhához az úthoz; zZ gomb a hotelben a legjobb regenerációs ruhához.
 // @author       smcZ
 // @homepageURL  https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/
@@ -66,7 +66,7 @@
     'use strict';
 
     var NEV = 'Munkaruha-választó';
-    var VERZIO = '1.0.4';
+    var VERZIO = '1.0.5';
     var TESZT = false;
 
     var WEBOLDAL = 'https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/';
@@ -86,7 +86,7 @@
     // visszaper nelkul). A ket jelolo sor nem valtozhat.
     /* VALTOZASOK KEZDETE */
     var VALTOZASOK = [
-        "Jav\u00edtva: ha egy m\u00e1sik script hib\u00e1t dob \u00f6lt\u00f6z\u00e9s k\u00f6zben, a karakter \u00e9s a munkaablak akkor is friss\u00fcl"
+        "\u0022zZ\u0022 gomb a kasz\u00e1rny\u00e1ban is: az Alv\u00e1s mellett egy kattint\u00e1ssal felveszi a legjobb regener\u00e1ci\u00f3s ruh\u00e1t"
     ];
     /* VALTOZASOK VEGE */
 
@@ -3216,6 +3216,12 @@
     /* magasan, az Alvas bal oldalara (MrA, t25; t20-t24 a szobalista      */
     /* keretenek jobb also sarkaban, t19 az Alvas jobb oldalan volt).      */
     /* Csak atoltoztet, aludni nem kuld; alvas kozben is mukodik (MrA).    */
+    /* Kaszarnya (t30, MrA): az erod kaszarnyajanak ablaka barracks-<szam> */
+    /* (pl. barracks-14), az Alvas gomb ugyanaz a jatekgomb, 140 x 36, a   */
+    /* .fbb_formbox dobozban (merve 2026-12-03). Merve az is, hogy a ruha  */
+    /* regenje itt is (1 + regen)-szeresere emeli az energia es az         */
+    /* eletero toltodeset (0% ruha: 0,125 / 0,133, 246%: 0,432 / 0,461),   */
+    /* ezert ugyanaz a kereses jo ide is.                                  */
     /* ================================================================== */
 
     var ALVAS_BUBOREK = '<b>Alvó ruha</b><br>Felveszi a legjobb regenerációs ruhát. Alvás közben is működik.';
@@ -3225,6 +3231,15 @@
         for (var i = 0; i < ab.classList.length; i++)
         {
             if (/^hotel-\d+$/.test(ab.classList[i])) return true;
+        }
+        return false;
+    }
+
+    function kaszarnyaAblak(ab)
+    {
+        for (var i = 0; i < ab.classList.length; i++)
+        {
+            if (/^barracks-\d+$/.test(ab.classList[i])) return true;
         }
         return false;
     }
@@ -3315,6 +3330,11 @@
         akcioGomb(ab, ab.querySelector('.buttonsleep .tw2gui_button:not(.' + OSZTALY + '-akcio)'), 'alvas', ALVAS_BUBOREK);
     }
 
+    function kaszarnyaGomb(ab)
+    {
+        akcioGomb(ab, ab.querySelector('.fbb_formbox .tw2gui_button:not(.' + OSZTALY + '-akcio)'), 'alvas', ALVAS_BUBOREK);
+    }
+
     function kalandosztoAblak(ab)
     {
         return ab.classList.contains('window-quest_employer');
@@ -3356,6 +3376,7 @@
             {
                 if (uticelAblak(uticelok[u])) fejlecVillam(uticelok[u]);
                 if (hotelAblak(uticelok[u])) alvasGomb(uticelok[u]);
+                if (kaszarnyaAblak(uticelok[u])) kaszarnyaGomb(uticelok[u]);
                 if (kalandosztoAblak(uticelok[u])) kalandosztoVillam(uticelok[u]);
             }
             var parbeszedek = document.querySelectorAll('.tw2gui_dialog');
