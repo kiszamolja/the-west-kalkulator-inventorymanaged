@@ -7131,7 +7131,27 @@ const RECEPT_TEKERCS = {
             let hatra = hatraOssz.filter(r => !ismV.has(Number(r.id)) && (!beall.sorKov || r.kov)).sort((a, b) => a.tav - b.tav || a.tavH - b.tavH);
             const nyitva = beall.sorKov || (beall.kinyit && beall.kinyit[s.group]);
             const MAXTAV = 2;
-            const rejtett = nyitva ? [] : hatra.filter(r => r.tavH > MAXTAV);
+            let rejtett = nyitva ? [] : hatra.filter(r => r.tavH > MAXTAV);
+            /* t88zx (MrA 2026-12-03 19:26-19:27, "jojjon a javitas"): FUGGETLEN RESZEK A FOLYTATAS MELLETT. MERT (Apróságok, 12-03):
+               az Öreg kefe leadasa utan a sor a Bélelt cipő miatt kovetett marad (B valtozat), de a kartya a tobbi, egymastol
+               fuggetlen reszt is mutatta (Megőrzött jegyzet, Szemtelen tolvaj, Húsvét, ...). Most: ha a sornak nincs felvett
+               resze, es van hatralevo resze, amely egy mar kesz sorbeli reszre epul (folytatas), akkor a sorbeli elofeltetel
+               nelkuli (fuggetlen) hatralevo reszek a "N további rész · kinyit" sorba kerulnek; a kinyit (vagy a Mind kinyit)
+               mutatja oket. A "hátravan" szama nem valtozik. */
+            try {
+                if (!felv.length && !(beall.kinyit && beall.kinyit[s.group])) {
+                    const sorDb = ((ksDbAdat() || {}).sorok || {})[s.group];
+                    const eMap = new Map(((sorDb && sorDb.reszek) || []).map(x => [Number(x.id), x.e || []]));
+                    const idsS = new Set(R.map(x => Number(x.id)));
+                    const keszS = new Set(R.filter(x => x.allapot === "kesz").map(x => Number(x.id)));
+                    const belso = id => (eMap.get(id) || []).filter(c => c && (c.t === "kesz" || c.t === "felvett")).reduce((l, c) => l.concat((c.ids || []).map(Number)), []).filter(x => idsS.has(x));
+                    const folyt = hatra.filter(r => belso(Number(r.id)).some(x => keszS.has(x)));
+                    if (folyt.length) {
+                        const fg = hatra.filter(r => folyt.indexOf(r) < 0 && rejtett.indexOf(r) < 0 && !belso(Number(r.id)).length);
+                        if (fg.length) rejtett = fg.concat(rejtett);
+                    }
+                }
+            } catch (e) { /* a regi nezet */ }
             hatra = hatra.filter(r => rejtett.indexOf(r) < 0);
             const reszHTML = r => {
                 /* t88y (6a): eseményes resz, most nem elerheto */
