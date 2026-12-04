@@ -3832,6 +3832,10 @@ const RECEPT_TEKERCS = {
         const l = c ? c.lim.get(Number(r.id)) : undefined;
         const ja = typeof l === "string" ? jatekDatumAblak(l) : null;
         if (ja) return falTeljes(ja.kezd) + " - " + falTeljes(ja.veg) + " (a játék szerint)";
+        /* t88zz (MrA 2026-12-04 04:40): ha van wikis evente visszatero ablak, az "időszakos" buborek is azt irja, nem a
+           tw-calc regi (2021-es) datumat ("már elmúlt") */
+        const wsz = ksWikiAblakSzoveg(r.id);
+        if (wsz) return "A wiki szerint évente " + wsz + " vehető fel. Az időpont évről évre eltérhet; ha a játékban már felvehető, a megbízónál látod.";
         const t = twcDatumAblak(r.x);
         if (t) {
             if (t.veg <= szerverIdo().fal) return "A tw-calc dátuma (" + falTeljes(t.kezd) + " - " + falTeljes(t.veg) + ") már elmúlt; az idei időpontot a játék a felvett kalandnál mutatja.";
@@ -4103,6 +4107,13 @@ const RECEPT_TEKERCS = {
                 const xl = nr ? "Nap: " + nr.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(" vagy ") : String(r.lx || "");
                 if (xl) { ab = reszAblak(undefined, xl, most); leadas = !!ab; leadasJatek = !!ab && !!nr; }
             }
+            /* t88zz2: wikis evente visszatero ablak (ha van, az dont; a heti / napi oras ablak marad), csak ha most tart
+               vagy 7 napon belul nyilik */
+            if (!fel && ksWikiAblak(r.id) && !(ab && ab.ora)) {
+                const wa = ksWikiIdoAblak(r.id, most);
+                ab = wa ? { datum: wa, ora: null, forras: "wiki", mondat: "", wiki: ksWikiAblakSzoveg(r.id) } : null;
+                leadas = false;
+            }
             if (!ab) return;
             const megb = fel ? megbCim(k && k.employer_name, k && k.employer) : megbCim(r.mn, r.mb);
             ki.push({ ab, id: Number(r.id), nev: r.nev, sor: ksCsoportCim(s.group) || ksCim(s.cim), megb, felvett: fel, r, k, elore, leadas, leadasJatek, group: Number(s.group) || 0 });
@@ -4136,7 +4147,8 @@ const RECEPT_TEKERCS = {
        (pl. csak pentek este) kulon sor. */
     function ksIdoAblakKulcs(t) {
         const ab = t.ab || {}, d = ab.datum, o = ab.ora;
-        return [t.group, d ? d.veg : "", o ? o.tol + "-" + o.ig + "-" + (o.napok ? [...o.napok].sort().join(".") : "") : ""].join("|");
+        /* t88zz2: a wikis ablaknal a kezdet is kulcs (Ünnepi szellem: minden napnak sajat nyitasa, azonos vege) */
+        return [t.group, d ? d.veg + (ab.forras === "wiki" ? "/" + d.kezd : "") : "", o ? o.tol + "-" + o.ig + "-" + (o.napok ? [...o.napok].sort().join(".") : "") : ""].join("|");
     }
     function ksIdoOsszevon(l) {
         const van = new Set(), csop = new Map(), ki = [];
@@ -4376,6 +4388,44 @@ const RECEPT_TEKERCS = {
             return k && v ? { k, v } : null;
         } catch (e) { return null; }
     }
+    /* t88zz: a wikis ablak szovegesen ("dec. 8-ától jan. 6-áig", "dec. 6-án"), ora:perc-cel, ha nem egesz nap */
+    function ksWikiAblakSzoveg(id) {
+        const a = ksWikiAblak(id);
+        if (!a) return "";
+        const { k, v } = a;
+        const rag = (n, mit) => { const r0 = KS_NAP_RAG[n] || "én"; return r0 === "jén" ? (mit === "tol" ? "jétől" : "jéig") : r0 === "án" ? (mit === "tol" ? "ától" : "áig") : (mit === "tol" ? "étől" : "éig"); };
+        const sz = (k.h === v.h && k.n === v.n) ? KS_HO_ROVID[k.h - 1] + " " + k.n + "-" + (KS_NAP_RAG[k.n] || "én")
+            : KS_HO_ROVID[k.h - 1] + " " + k.n + "-" + rag(k.n, "tol") + " " + KS_HO_ROVID[v.h - 1] + " " + v.n + "-" + rag(v.n, "ig");
+        const ora = x => String(x.o).padStart(2, "0") + ":" + String(x.p).padStart(2, "0");
+        const egesz = k.o === 0 && k.p === 0 && v.o === 23 && v.p === 59;
+        return sz + (egesz ? "" : " (" + ora(k) + "-" + ora(v) + ", szerveridő)");
+    }
+    /* t88zz2 (MrA 2026-12-04 04:51 "mehet mindkettő"): a wikis ablak mostani vagy kovetkezo elofordulasa (falido),
+       ha most tart vagy 7 napon belul nyilik; kulonben null. Az Idozitett ful hasznalja. */
+    function ksWikiIdoAblak(id, most) {
+        const a = ksWikiAblak(id);
+        if (!a) return null;
+        const { k, v } = a, W = most.fal, ev = new Date(W).getUTCFullYear();
+        const ms = (e, x, vege) => Date.UTC(e, x.h - 1, x.n, x.o, x.p, vege ? 59 : 0);
+        let kov = null;
+        for (const e of [ev - 1, ev, ev + 1]) {
+            const kk = ms(e, k, false);
+            let vv = ms(e, v, true);
+            if (vv < kk) vv = ms(e + 1, v, true);
+            if (W >= kk && W <= vv) return { kezd: kk, veg: vv };
+            if (kk > W && (!kov || kk < kov.kezd)) kov = { kezd: kk, veg: vv };
+        }
+        return kov && kov.kezd - W <= 7 * 86400000 ? kov : null;
+    }
+    /* t88zz2: a Kalandsorok kartyan a meg nem kovetkezo resz "még N rész" melle a nyitonap ("· dec. 8-ától") */
+    function ksWikiTavHTML(r) {
+        const w = r ? ksWikiZart(r.id) : null;
+        return w ? ` · <span class="kis" data-bub="${esc(w.bub)}">${esc(w.txt.replace(/ \(a wiki szerint\)$/, ""))}</span>` : "";
+    }
+    function ksWikiRovid(r) {
+        const a = r && ksWikiZart(r.id) ? ksWikiAblak(r.id) : null;
+        return a ? " (" + KS_HO_ROVID[a.k.h - 1] + " " + a.k.n + ".)" : "";
+    }
     function ksWikiZart(id) {
         const a = ksWikiAblak(id);
         if (!a) return undefined;
@@ -4517,12 +4567,14 @@ const RECEPT_TEKERCS = {
         if (ab.ora && (a.nyitva ? !a.dZar : !a.dNyit)) ablak = esc(idoAblakCim(ab.ora));
         else if (a.nyitva) ablak = esc(falHoNap(ab.datum.veg) + " " + falOra(ab.datum.veg)) + "-ig";
         else ablak = esc(falHoNap(ab.datum.kezd) + " " + falOra(ab.datum.kezd)) + "-tól";
+        /* t88zz3 (MrA 2026-12-04 04:57): a wikis sornal a nap neve is, mint a heti soroknal ("vasárnap" / "12.06. 00:00-tól") */
+        if (ab.forras === "wiki" && !a.nyitva && ab.datum) ablak = esc(KS_NAP_NEV[new Date(ab.datum.kezd).getUTCDay()]) + "<br>" + ablak;
         /* t30 (MrA): "nyitva," nelkul, a zold hatter mutatja */
         if (a.nyitva) al = "még " + idoTart(a.zar);
         else if (a.d === 0) al = idoTart(a.nyit) + " múlva nyílik";
         else if (a.d === 1) al = "holnap " + idoHHMM(Math.round((a.dNyit ? (new Date(a.dNyit).getUTCHours() * 60 + new Date(a.dNyit).getUTCMinutes()) : ab.ora.tol))) + "-kor nyílik";
         else { al = a.d + " nap múlva"; if (!a.dNyit) ablak = esc(KS_NAP_NEV[a.napI]) + "<br>" + ablak; }
-        const bub = ab.forras === "esem" ? "Futó esemény: a vége a játék szerint " + falTeljes(ab.datum.veg) + ". A tw-calc dátuma egy korábbi évből való (" + falTeljes(ab.regi.kezd) + " - " + falTeljes(ab.regi.veg) + "), ezért az esemény idei végét mutatom; részenként eltérhet." : ab.forras === "jatek" ? "A játék szerint: " + ab.mondat : t.leadasJatek ? "A leadás napja (a játék szerint)." : (t.leadas && t.felvett) ? "A tw-calc szerint a leadás ideje." : (t.leadas ? "A tw-calc szerint a leadás ideje (felvenni bármikor lehet)." : "A tw-calc szerint; a játék ennél a résznél nem adott pontosabbat.") + (ab.datum ? " (" + falTeljes(ab.datum.kezd) + " - " + falTeljes(ab.datum.veg) + ")" : "");
+        const bub = ab.forras === "wiki" ? "A wiki szerint évente " + ab.wiki + " vehető fel. Az időpont évről évre eltérhet; ha a játékban már felvehető, a megbízónál látod." : ab.forras === "esem" ? "Futó esemény: a vége a játék szerint " + falTeljes(ab.datum.veg) + ". A tw-calc dátuma egy korábbi évből való (" + falTeljes(ab.regi.kezd) + " - " + falTeljes(ab.regi.veg) + "), ezért az esemény idei végét mutatom; részenként eltérhet." : ab.forras === "jatek" ? "A játék szerint: " + ab.mondat : t.leadasJatek ? "A leadás napja (a játék szerint)." : (t.leadas && t.felvett) ? "A tw-calc szerint a leadás ideje." : (t.leadas ? "A tw-calc szerint a leadás ideje (felvenni bármikor lehet)." : "A tw-calc szerint; a játék ennél a résznél nem adott pontosabbat.") + (ab.datum ? " (" + falTeljes(ab.datum.kezd) + " - " + falTeljes(ab.datum.veg) + ")" : "");
         let all, gomb;
         if (t.felvett) {
             const reqs = (t.k && t.k.requirements) || [];
@@ -7189,7 +7241,7 @@ const RECEPT_TEKERCS = {
                     /* t80 (Terv 33 C, MrA): a sorban csak "X múlva" (a kek idojelek egy sorban
                        maradnak), a "felvehető: ..." a buborekban */
                     ? `<span class="jel zarva" data-bub="${esc("Szerveridő szerint " + ksElAblakZartTxt(r).replace(/ · .*$/, "") + "; addig a megbízónál nem veheted fel.")}">${esc(ksElAblakMulva(r))}</span>` + (r.mb ? ksMegbizoHTML(r) : "")
-                    : ksTavHTML(r.tav) + (r.tav === 0 ? ksHelybenHTML(r) : "") + (r.tav === 0 && r.mb ? ksMegbizoHTML(r) : "");
+                    : ksTavHTML(r.tav) + (r.tav > 0 ? ksWikiTavHTML(r) : "") + (r.tav === 0 ? ksHelybenHTML(r) : "") + (r.tav === 0 && r.mb ? ksMegbizoHTML(r) : "");
                 let x = `<div class="resz"><div class="reszfej szam0${r.tav === 0 && !ez && !kulsoTxt && !felvTxt && !eTxt && !ksElAblakZart(r) ? " felveheto" : ""}" data-resz="${Number(r.id)}"><span>${esc(r.nev)}${r.nevUt ? ` <span class="kis">· ${esc(r.nevUt)}</span>` : ""}${ido}${r.ismElso && r.ismElso.P ? ` <span class="jel valt" data-bub="${esc("Ismétlő változat: a(z) " + r.ismElso.P.nev + " első köre után vehető fel, utána " + r.ismElso.nap + " naponta újra.")}">${Number(r.ismElso.nap)} naponta ismételhető</span> <span class="kis">· a(z) ${esc(r.ismElso.P.nev)} első köre után</span>` : r.ismElso ? ` <span class="jel valt" data-bub="Ismételhető rész (várakozással), nem a kalandsor láncának része.">${Number(r.ismElso.nap) > 0 ? Number(r.ismElso.nap) + " naponta ismételhető" : "ismételhető"}</span>` : (() => { try { const sv = ksVarRef(r).find(x => x.id === Number(r.id)); return sv ? ` <span class="jel valt" data-bub="Leadás után ennyi nap múlva újra felvehető.">${Number(sv.nap)} naponta ismételhető</span>` : ""; } catch (e) { return ""; } })()}${valFJel(r)}${ksLeadJelHTML(r.bek)}</span><span class="tav">${tavHTML}</span></div>`;
                 /* t50: a felvetelhez kello targyak mindig latszanak (megvan is) */
                 (r.eleresT || []).forEach(t => { x += ksTargySorHTML(t, kep, nevT, ""); });
@@ -7275,7 +7327,7 @@ const RECEPT_TEKERCS = {
             if (rejtett.length) {
                 const tDb = rejtett.reduce((a, r) => a + r.targyak.length + r.viselet.length, 0);
                 const mDb = rejtett.reduce((a, r) => a + r.munkak.length, 0);
-                h += `<div class="osszecsuk">${rejtett.length} további rész: ${esc(rejtett.slice(0, 4).map(r => r.nev).join(" · "))}${rejtett.length > 4 ? " · …" : ""} · ${tDb} tárgy · ${mDb} munka <button type="button" class="ugras" data-kinyit="${s.group}">kinyit ▾</button></div>`;
+                h += `<div class="osszecsuk">${rejtett.length} további rész: ${esc(rejtett.slice(0, 4).map(r => r.nev + ksWikiRovid(r)).join(" · "))}${rejtett.length > 4 ? " · …" : ""} · ${tDb} tárgy · ${mDb} munka <button type="button" class="ugras" data-kinyit="${s.group}">kinyit ▾</button></div>`;
             } else if (!beall.sorKov && beall.kinyit && beall.kinyit[s.group] && hatraOssz.some(r => r.tavH > MAXTAV))
                 h += `<div class="osszecsuk"><button type="button" class="ugras" data-kinyit="${s.group}">összecsuk ▴</button></div>`;
             const masProf = R.filter(r => r.allapot === "ki" && r.m).length;
