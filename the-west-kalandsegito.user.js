@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West Kalandsegítő
 // @namespace    the-west-kalandsegito
-// @version      1.0.27
+// @version      1.0.28
 // @description  A felvett kalandok munkái és sétái egy helyen: melyik munkát hány kaland kéri, mennyi van még hátra, és egy kattintással megnyitja a munkát vagy megmutatja a helyet a térképen.
 // @author       smcZ
 // @homepageURL  https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/
@@ -82,7 +82,7 @@
     const setTimeout = (f, ms, ...a) => window.setTimeout(f, ksVarIdo(ms), ...a);
     const setInterval = (f, ms, ...a) => window.setInterval(f, ksVarIdo(ms), ...a);
 
-    const VERZIO = "1.0.27";
+    const VERZIO = "1.0.28";
     /* A TESZT-epito ide irja a belyeget. Kiadasi alakban ures. */
     const EPITES = "";
 
@@ -108,7 +108,7 @@
        visszaper nelkul (JSON-kent olvassuk). A ket jelolo sor nem valtozhat. */
     /* VALTOZASOK KEZDETE */
     const VALTOZASOK = [
-        "Dátumhoz kötött részek (pl. Apróságok): ha a wiki szerint évente csak egy időszakban vehető fel, azon kívül a dátum látszik a „most felvehető” helyett."
+        "A dátumhoz kötött részek (ünnepi események is) a wiki napjai szerint nyílnak, pl. „dec. 6-ától (a wiki szerint)”."
     ];
     /* VALTOZASOK VEGE */
 
@@ -4389,15 +4389,24 @@ const RECEPT_TEKERCS = {
             if (most >= kk && most <= vv) return null;
         }
         const hoUtolso = new Date(Date.UTC(2001, k.h, 0)).getUTCDate();
+        /* t88zy (MrA 2026-12-04 03:57-04:03, "elfogadom, mehet"): a hosszu (7 napnal hosszabb) ablak, amely 31 napon belul
+           nyilik: "dec. 6-ától" (Ünnepi szellem: a harmadik napja dec. 6-tol, a negyedik dec. 8-tol, ugyanazon esemenyben);
+           a buborekban a teljes ablak "dec. 6-ától jan. 6-áig". */
+        const rag = (n, mit) => { const r0 = KS_NAP_RAG[n] || "én"; return r0 === "jén" ? (mit === "tol" ? "jétől" : "jéig") : r0 === "án" ? (mit === "tol" ? "ától" : "áig") : (mit === "tol" ? "étől" : "éig"); };
+        const kovKezd = [ev, ev + 1].map(e => ms(e, k, false)).find(x => x > most);
+        const hossz = (() => { const kk = ms(ev, k, false); let vv = ms(ev, v, true); if (vv < kk) vv = ms(ev + 1, v, true); return vv - kk; })();
+        const ablakSz = (k.h === v.h && k.n === v.n) ? KS_HO_ROVID[k.h - 1] + " " + k.n + "-" + (KS_NAP_RAG[k.n] || "én")
+            : KS_HO_ROVID[k.h - 1] + " " + k.n + "-" + rag(k.n, "tol") + " " + KS_HO_ROVID[v.h - 1] + " " + v.n + "-" + rag(v.n, "ig");
         let txt;
-        if (k.h === v.h && k.n === 1 && v.n >= hoUtolso) txt = KS_HO_BAN[k.h - 1];
+        if (hossz > 7 * 86400000 && kovKezd && kovKezd - most <= 31 * 86400000) txt = KS_HO_ROVID[k.h - 1] + " " + k.n + "-" + rag(k.n, "tol");
+        else if (k.h === v.h && k.n === 1 && v.n >= hoUtolso) txt = KS_HO_BAN[k.h - 1];
         else if (k.h === v.h && k.n === v.n) txt = KS_HO_ROVID[k.h - 1] + " " + k.n + "-" + (KS_NAP_RAG[k.n] || "én");
         else if (k.h === v.h) txt = KS_HO_ROVID[k.h - 1] + " " + k.n + "-" + v.n + ".";
         else txt = KS_HO_ROVID[k.h - 1] + " " + k.n + ". - " + KS_HO_ROVID[v.h - 1] + " " + v.n + ".";
         const ora = x => String(x.o).padStart(2, "0") + ":" + String(x.p).padStart(2, "0");
         const egesz = k.o === 0 && k.p === 0 && v.o === 23 && v.p === 59;
         return { txt: txt + " (a wiki szerint)", wiki: true,
-            bub: "A wiki szerint évente " + txt + " vehető fel" + (egesz ? "" : " (" + ora(k) + "-" + ora(v) + ", szerveridő)") +
+            bub: "A wiki szerint évente " + (KS_HO_BAN.indexOf(txt) >= 0 ? txt : ablakSz) + " vehető fel" + (egesz ? "" : " (" + ora(k) + "-" + ora(v) + ", szerveridő)") +
                 ". Az időpont évről évre eltérhet; ha a játékban már felvehető, a megbízónál látod." };
     }
     function ksReszEsemZart(r) {
@@ -6903,7 +6912,8 @@ const RECEPT_TEKERCS = {
                resze esemeny miatt zart. MERT (t88zu): a t88zt csak a kartyat rejtette, a kereso (A Karácsony, "következő:
                Hová tettem a gyertyáimat?"), a "4 kalandsor" szam es a Fokusz-valaszto ebbol a listabol dolgozik. */
             try {
-                if (!s.kesz && !vanFelv && !s.lejart && ksEsemCsoport(s.group)
+                /* t88zy: a frissen (30 napon belul) felvett sor nem rejtodik: a megkezdett lanc kovetkezo napja latszik ("dec. 6-ától") */
+                if (!s.kesz && !vanFelv && !s.lejart && ksEsemCsoport(s.group) && !ksSorFrissFelvett(s.group)
                     && !(kalandListaNyers() || []).some(q => q && Number(q.group) === Number(s.group))) {
                     const fam = ksIsmCsalad(((ksDbAdat() || {}).sorok || {})[s.group]);
                     const rend = R.filter(r => r.allapot === "hatra" && !fam.has(Number(r.id)));
