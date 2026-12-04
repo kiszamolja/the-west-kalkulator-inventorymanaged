@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         The West Munkaruha-választó
 // @namespace    the-west-munkaruha
-// @version      1.0.6
-// @description  Gombok a munkaablakban: egy kattintással a legtöbb munkapontot, tapasztalatot, terméket vagy szerencsét adó ruha, a munka fokozatát is figyelembe véve; villám gomb a leggyorsabb ruhához az úthoz; zZ gomb a hotelben és a kaszárnyában a legjobb regenerációs ruhához; gomb az építésnél a legtöbb munkapontot adó ruhához; erődharc és életerő gombok az Eszközök ablakban; ruha-összehasonlító a jobb oldali menüsávban.
+// @version      1.0.7
+// @description  Gombok a munkaablakban: egy kattintással a legtöbb munkapontot, tapasztalatot, terméket vagy szerencsét adó ruha, a munka fokozatát is figyelembe véve; villám gomb a leggyorsabb ruhához az úthoz; zZ gomb a hotelben és a kaszárnyában a legjobb regenerációs ruhához; gomb az építésnél a legtöbb munkapontot adó ruhához; életerő gomb az Eszközök ablakban; ruha-összehasonlító a jobb oldali menüsávban.
 // @author       smcZ
 // @homepageURL  https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/
 // @match        https://*.the-west.hu/game.php*
@@ -67,7 +67,7 @@
     'use strict';
 
     var NEV = 'Munkaruha-választó';
-    var VERZIO = '1.0.6';
+    var VERZIO = '1.0.7';
     var TESZT = false;
 
     var WEBOLDAL = 'https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/';
@@ -86,11 +86,7 @@
     // letoltott uj fajlbol. Minden eles kiadas elott jovahagyott sorok. Legfeljebb 3-5 rovid sor, JSON-kent olvassuk (dupla idezojel,
     // visszaper nelkul). A ket jelolo sor nem valtozhat.
     /* VALTOZASOK KEZDETE */
-    var VALTOZASOK = [
-        "\u00c9p\u00edt\u0151 gomb a v\u00e1ros \u00e9s az er\u0151d \u00e9p\u00edt\u00e9si ablak\u00e1ban: egy kattint\u00e1ssal felveszi a legt\u00f6bb munkapontot ad\u00f3 ruh\u00e1t",
-        "Er\u0151dharc \u00e9s \u00c9leter\u0151 gomb az Eszk\u00f6z\u00f6k ablak\u00e1ban: t\u00e1mad\u00f3 vagy v\u00e9d\u0151 oldalra t\u00e1mad\u00e1s, v\u00e9dekez\u00e9s, sebz\u00e9s \u00e9s ellen\u00e1ll\u00e1s",
-        "Ruha-\u00f6sszehasonl\u00edt\u00f3 a jobb oldali men\u00fcs\u00e1vban (m\u00e9rleg ikon): k\u00e9t felszerel\u00e9s b\u00f3nuszai egym\u00e1s mellett"
-    ];
+    var VALTOZASOK = [];
     /* VALTOZASOK VEGE */
 
     // Szunet a slotonkenti keresek kozott, ezredmasodpercben, veletlen szorassal.
@@ -3363,6 +3359,9 @@
         sebzes: svgIkon('<path fill="#f0c86e" d="M8 1C8 1 3 7.2 3 10.2a5 5 0 0 0 10 0C13 7.2 8 1 8 1z"/>'),
         ellenallas: svgIkon('<path fill="#f0c86e" d="M3 3 6 2l2 3 2-3 3 1-.5 11h-9z"/>')
     };
+    // t42 (MrA, 2026-12-05): az Erodharc lenyilo egyelore ki van kapcsolva (a negy keplet nem szamol
+    // jol); az Eletero a helyere kerul. A pontos meres utan true-val visszakapcsolhato.
+    var ERODHARC_GOMB = false;
     var ERODHARC_BUBOREK = '<b>Erődharc</b><br>Támadó, védekező, sebző vagy ellenálló ruha,<br>a választott oldal (támadó / védő) szerint.';
     var ELETERO_BUBOREK = '<b>Életerő</b><br>Felveszi a legtöbb életerőt adó ruhát.';
     var ERODSOROK = [
@@ -3460,6 +3459,7 @@
 
     function eszkozokGombok(ab)
     {
+        if (!ERODHARC_GOMB) return eletGombEgyedul(ab);
         var panel = erodPanel(ab);
         var erod = fejlecGomb(ab, 'erodharc', ERODIKON.bastya, ERODHARC_BUBOREK, function ()
         {
@@ -3508,6 +3508,27 @@
         elet.style.display = 'flex';
         panel.style.left = tav + 'px';
         panel.style.top = (fent + 27) + 'px';
+    }
+
+    // t42: csak az Eletero gomb, az Erodharc gomb helyen (a villam tukorkepeben).
+    function eletGombEgyedul(ab)
+    {
+        var elet = fejlecGomb(ab, 'eletero', ERODIKON.eletero, ELETERO_BUBOREK, function ()
+        {
+            if (allapot.dolgozik) return;
+            inditas(ab, 'eletero');
+        });
+        var g = ab.querySelector(':scope > .tw2gui_window_buttons');
+        var gr = g ? g.getBoundingClientRect() : null;
+        if (!gr || !gr.width)
+        {
+            elet.style.display = 'none';
+            return;
+        }
+        var a = ab.getBoundingClientRect();
+        elet.style.left = Math.round(a.width - (gr.right - a.left)) + 'px';
+        elet.style.top = Math.round(gr.bottom - a.top + 9) + 'px';
+        elet.style.display = 'flex';
     }
 
     // TESZT: minden ujonnan megnyitott ablakrol egy sor, hogy uj uti celokat (pl. az utazo
