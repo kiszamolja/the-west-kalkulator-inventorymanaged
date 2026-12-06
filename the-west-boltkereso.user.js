@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West Boltkereső
 // @namespace    the-west-boltkereso
-// @version      1.0.0
+// @version      1.0.1
 // @description  Nagyító a jobb oldali menüben: beírod egy bolti tárgy nevét, és megkeresi a legközelebbi várost, ahol a boltban kapható.
 // @author       smcZ
 // @homepageURL  https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/
@@ -25,88 +25,39 @@
 // @downloadURL  https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/the-west-boltkereso.user.js
 // ==/UserScript==
 
-/*
-    MUKODES
-
-    Nagyito ikon a jobb oldali menuoszlopban (#ui_menubar), a Munka
-    gyorsszett mintajara. Kattintasra a jatek sajat ablaka nyilik:
-    - a keresomezobe irt szovegre a betoltott targylistabol (ItemManager)
-      felkinalja a bolti targyakat, szerverkeres NELKUL;
-    - a kivalasztott targyat a legkozelebbi varostol kezdve, varosonkent egy
-      keressel, 500 ms szunettel keresi, es az elso talalatnal megall;
-    - talalatkor a "Bolt megnyitasa" gomb nyitja meg a jatek boltablakat
-      (Trader.open), a karakter nem indul el.
-
-    MERT TENYEK, AMIKRE EPUL (a Kalandsegitobol atveve, ott mert es eles)
-
-    - Bolti targy: a targy tipusa donti el a boltot (fej, test, lab, nadrag:
-      szabo; jobb es bal kez: fegyverkovacs; nyak, allat, ov: szatocs), es
-      akkor bolti, ha a traderlevel 1 es 30 kozott van (a TW-Calc modszere,
-      a szerzok engedelyevel).
-    - Egy varos boltjanak kinalata: game.php?window=building_<bolt>&town_id=..,
-      a valaszban trader_inv (targyazonositok). Varosonkent egy keres.
-    - A bolt szintje nem donti el a kinalatot, ezert keres nelkuli
-      eloszures nincs. Varoskorlat nincs (MrA dontese, Kalandsegito t22).
-    - A varosok: map / get_minimap (egyszer, munkamenetenkent), a mukodo
-      varosok (tagokkal, 2000 pont folott), utido szerint rendezve
-      (GameMap.calcWayTime, masodperc), a sajat varos elore.
-    - Szunet a jatekszerver fele kuldott sorozatban: 500 ms (Kalandsegito,
-      megbizok lekerese).
-    - A bolt (MERT, 1.0.0 elott): Trader.inv targyazonosito szerinti objektum,
-      a bolt ebben a sorrendben rajzolja, oldalankent Trader.invMaxLength (12);
-      Trader.drawInventory(oldal) a sajat lapozoja; egy targy doboza
-      Trader.inv[id].divMain. A kinalat a szerver valaszara tolt be, az uj
-      ablak #trader_bag-je addig ures.
-    - Targybuborek (MERT): new ItemPopup(targy, beallitas).bindTo(elem), a
-      jatek sajat targyai is igy kapjak (tw2widget.Item.setTooltip).
-    - A keresomezo szabalyai a Kereskedopultbol: kis- es nagybetu, ekezet
-      mindegy, a nev barmely resze talal, X a mezo vegen.
-*/
-
 (function ()
 {
     'use strict';
 
     var NEV = 'Boltkereső';
-    var VERZIO = '1.0.0';
+    var VERZIO = '1.0.1';
     var TESZT = false;
 
     var WEBOLDAL = 'https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/';
 
-    // FRISSITES, a Munkaruha-valaszto (es azon at a Kalandsegito) mintajara. A
-    // fajlnev allando: a GitHub Pages-en mindig ugyanaz a fajl frissul. A
-    // felulet a jatek sajat ablaka, naponta legfeljebb egyszer. @grant none,
-    // ezert sima fetch es localStorage.
     var FRISS_URL = WEBOLDAL + 'the-west-boltkereso.user.js';
     var FRISS_IDOKOZ = 6 * 60 * 60 * 1000;
     var FRISS_NAP_KULCS = 'smcz-boltkereso-frissites-nap';
-    // A TESZT-epito true-ra allitja: a konzolban smczBoltkeresoFrissProba()
-    // mutatja az ablakot, kulso keres nelkul. Kiadasban false.
+
     var FRISS_PROBA = false;
-    // A KIADAS VALTOZASAI. Ezt olvassa ki a MAR TELEPITETT regi valtozat a
-    // letoltott uj fajlbol. Minden eles kiadas elott MrA hagyja jova.
-    // Legfeljebb 3-5 rovid sor, JSON-kent olvassuk (dupla idezojel, visszaper
-    // nelkul). A ket jelolo sor nem valtozhat.
+
     /* VALTOZASOK KEZDETE */
     var VALTOZASOK = [
-        "Az els\u0151 kiad\u00e1s: nagy\u00edt\u00f3 a jobb oldali men\u00fcben, b\u00e1rmely bolti t\u00e1rgy keres\u00e9se n\u00e9v szerint.",
-        "A legk\u00f6zelebbi v\u00e1rost\u00f3l keres, \u00e9s az els\u0151 tal\u00e1latn\u00e1l meg\u00e1ll; a keres\u00e9s b\u00e1rmikor le\u00e1ll\u00edthat\u00f3.",
-        "Tal\u00e1latkor egy gombbal megnyithat\u00f3 a bolt ablaka."
+        "A keres\u00e9s a \u201eK\u00f6vetkez\u0151 bolt\u201d gombbal folytathat\u00f3, a m\u00e1r \u00e1tn\u00e9zett v\u00e1rosokat nem k\u00e9rdezi \u00fajra.",
+        "A megtal\u00e1lt v\u00e1rosok egy list\u00e1ban gy\u0171lnek, mindegyik saj\u00e1t bolt megnyit\u00f3 gombbal."
     ];
     /* VALTOZASOK VEGE */
 
-    // Szunet a varosonkenti boltlekeresek kozott, ezredmasodpercben.
     var KERES_SZUNET = 500;
-    // A felkinalt targyak listajanak felso hatara.
+
     var AJANLAT_MAX = 40;
-    // Mukodo varos: legalabb ennyi pont (a Kalandsegito szurese).
+
     var VAROS_MIN_PONT = 2000;
 
     var ABLAK_ID = 'smcz-boltkereso';
-    // Az ablak merete (MERT: a jatek ablaka setSize(w, h)-val meretezheto, utana
-    // doLayout; alapbol 748 x 471, ami ennek a tartalomnak tul nagy).
+
     var ABLAK_SZEL = 380;
-    // A boltablak betoltesere varunk ennyi ideig, ennyi idonkent nezve.
+
     var BOLT_VARAS = 10000;
     var BOLT_NEZES = 150;
     var ABLAK_MAG = 400;
@@ -122,25 +73,24 @@
     var MAGYAR = new Intl.Collator('hu');
 
     var allapot = {
-        targyak: null,       // a bolti targyak, egyszer felepitve
-        terkep: null,        // a get_minimap valasza
+        targyak: null,
+        terkep: null,
         terkepVar: [],
-        kinalat: {},         // munkamenetenkent: 'bolt:varos' -> [targyazonositok]
+        kinalat: {},
         kereses: '',
         aktiv: 0,
         kivalasztott: null,
         fut: false,
         megall: false,
-        talalat: null,
+        talalatok: [],
+        varosSor: null,
+        kovIdx: 0,
+        vege: false,
         uzenet: '',
         haladas: null,
         ablak: null,
         gyoker: null
     };
-
-    /* ================================================================== */
-    /* Altalanos                                                           */
-    /* ================================================================== */
 
     function naplo(szoveg, adat)
     {
@@ -156,7 +106,6 @@
         });
     }
 
-    // A Kereskedopult keresoszabalya (ekNelkul, piacNormal), szo szerint.
     var EK_KIVETEL = [[/ł/g, 'l'], [/ß/g, 'ss'], [/đ/g, 'd'], [/ø/g, 'o']];
     function ekNelkul(t)
     {
@@ -169,7 +118,6 @@
         return ekNelkul(String(s == null ? '' : s)).replace(/\s+/g, ' ').trim();
     }
 
-    // A Kalandsegito fmtIdo-ja (masodperc).
     function fmtIdo(mp)
     {
         mp = Math.max(0, Math.round(mp));
@@ -188,10 +136,6 @@
             typeof wman !== 'undefined' && typeof Character !== 'undefined' &&
             $('#ui_menubar').length > 0;
     }
-
-    /* ================================================================== */
-    /* Bolti targyak (keres nelkul)                                        */
-    /* ================================================================== */
 
     function boltTipus(t)
     {
@@ -230,7 +174,7 @@
         {
             return MAGYAR.compare(a.nev, b.nev);
         });
-        // Ures listat nem tarolunk: lehet, hogy a targyak meg nem toltottek be.
+
         if (lista.length) allapot.targyak = lista;
         return lista;
     }
@@ -245,11 +189,6 @@
         });
     }
 
-    /* ================================================================== */
-    /* Varosok es boltok (szerverkeres)                                    */
-    /* ================================================================== */
-
-    // 1 keres, munkamenetenkent egyszer.
     function terkepet(kesz)
     {
         if (allapot.terkep)
@@ -271,7 +210,7 @@
                 }
                 catch (e)
                 {
-                    // tovabb
+
                 }
             });
         };
@@ -305,7 +244,7 @@
         }
         catch (e)
         {
-            // nincs
+
         }
         return null;
     }
@@ -363,7 +302,6 @@
         return lista;
     }
 
-    // 1 keres egy varos egy boltjara; munkamenetenkent megjegyezzuk.
     function boltKinalat(bolt, townId, kesz)
     {
         var kulcs = bolt + ':' + townId;
@@ -413,13 +351,20 @@
         }
     }
 
-    function keresesIndit(targy)
+    function keresesIndit(targy, folytat)
     {
         if (allapot.fut || !targy) return;
+        if (!folytat || allapot.kivalasztott !== targy)
+        {
+            allapot.talalatok = [];
+            allapot.varosSor = null;
+            allapot.kovIdx = 0;
+            allapot.vege = false;
+        }
+        if (allapot.vege) return;
         allapot.kivalasztott = targy;
         allapot.fut = true;
         allapot.megall = false;
-        allapot.talalat = null;
         allapot.uzenet = 'A városok betöltése...';
         allapot.haladas = null;
         rajzol();
@@ -430,7 +375,8 @@
                 keresesVege('A városok nem töltöttek be, próbáld újra.');
                 return;
             }
-            var varosok = varosLista();
+            if (!allapot.varosSor) allapot.varosSor = varosLista();
+            var varosok = allapot.varosSor;
             if (!varosok.length)
             {
                 keresesVege('Nem találtam várost a térképen.');
@@ -438,14 +384,18 @@
             }
             var kov = function (i)
             {
+                allapot.kovIdx = i;
                 if (allapot.megall || !ablakNyitva())
                 {
-                    keresesVege('Leállítva, ' + i + ' város után.');
+                    keresesVege('Leállítva, ' + i + ' város átnézve.');
                     return;
                 }
                 if (i >= varosok.length)
                 {
-                    keresesVege('Egyik városban sem találtam (' + varosok.length + ' város).');
+                    allapot.vege = true;
+                    keresesVege(allapot.talalatok.length ?
+                        'Nincs több város, ahol kapható (' + varosok.length + ' város átnézve).' :
+                        'Egyik városban sem találtam (' + varosok.length + ' város).');
                     return;
                 }
                 var v = varosok[i];
@@ -456,8 +406,10 @@
                 {
                     if (lista && lista.indexOf(targy.id) !== -1)
                     {
-                        allapot.talalat = { varos: v, sorszam: i + 1 };
-                        keresesVege('');
+                        allapot.talalatok.push({ varos: v, sorszam: i + 1 });
+                        allapot.kovIdx = i + 1;
+                        if (allapot.kovIdx >= varosok.length) allapot.vege = true;
+                        keresesVege(allapot.vege ? 'Nincs több város (' + varosok.length + ' város átnézve).' : '');
                         return;
                     }
                     if (kertuk) setTimeout(function ()
@@ -467,7 +419,7 @@
                     else kov(i + 1);
                 });
             };
-            kov(0);
+            kov(allapot.kovIdx);
         });
     }
 
@@ -480,9 +432,9 @@
         if (ablakNyitva()) rajzol();
     }
 
-    function boltNyit()
+    function boltNyit(idx)
     {
-        var t = allapot.talalat, targy = allapot.kivalasztott;
+        var t = allapot.talalatok[Number(idx)], targy = allapot.kivalasztott;
         if (!t || !targy) return;
         try
         {
@@ -497,8 +449,6 @@
         boltraLapoz(targy.bolt, t.varos.town_id, targy.id);
     }
 
-    // A friss boltablak kinalatanak betoltese utan a targy oldalara lapoz,
-    // es felvillantja. Keres nelkul: a mar letoltott kinalaton belul.
     function boltraLapoz(bolt, townId, targyId)
     {
         var kezdet = Date.now();
@@ -543,15 +493,11 @@
             }
             catch (e)
             {
-                // a bolt marad, ahogy megnyilt
+
             }
         };
         setTimeout(nez, BOLT_NEZES);
     }
-
-    /* ================================================================== */
-    /* Felulet                                                             */
-    /* ================================================================== */
 
     var NAGYITO_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="display:block">' +
         '<circle cx="10" cy="10" r="6.2" fill="none" stroke="#f0d9a8" stroke-width="2.4"/>' +
@@ -585,9 +531,18 @@
             o + ' .bk-sav i{display:block;height:6px;background:#8a5a12;border-radius:3px}',
             o + ' .bk-gomb{padding:4px 12px;cursor:pointer;font:12px Arial,sans-serif;border-radius:4px;border:1px solid #a83a20;color:#a83a20;background:transparent}',
             o + ' .bk-gomb:hover{background:#a83a20;color:#fff}',
-            o + ' .bk-nyit{padding:6px 14px;cursor:pointer;font:600 12px Arial,sans-serif;background:#3a2713;color:#f0c874;border:1px solid #8a6330;border-radius:5px}',
-            o + ' .bk-ok{background:#dfe8c8;border:1px solid #6d8a3a;border-radius:4px;padding:6px 8px;color:#2f4a12;font-size:12px;margin:4px 0 8px}',
-            o + ' .bk-uj{appearance:none;border:0;background:none;color:#7a5530;cursor:pointer;font:12px Arial,sans-serif;text-decoration:underline;padding:0;margin-left:10px}',
+            o + ' .bk-uj{appearance:none;border:0;background:none;color:#7a5530;cursor:pointer;font:12px Arial,sans-serif;text-decoration:underline;padding:0}',
+            o + ' .bk-lab{display:flex;align-items:center;gap:12px;margin:2px 0 0}',
+            o + ' .bk-kov{padding:5px 12px;cursor:pointer;font:600 12px Arial,sans-serif;background:transparent;color:#5a3f22;border:1px solid #8a6330;border-radius:5px}',
+            o + ' .bk-kov:hover{background:rgba(90,63,34,.14)}',
+            o + ' .bk-vlista{max-height:170px;overflow-y:auto;margin:4px 0 6px;padding-right:2px;scrollbar-width:thin;scrollbar-color:#a07a3c rgba(90,63,34,.12)}',
+            o + ' .bk-vlista::-webkit-scrollbar{width:8px}',
+            o + ' .bk-vlista::-webkit-scrollbar-track{background:rgba(90,63,34,.12);border-radius:4px}',
+            o + ' .bk-vlista::-webkit-scrollbar-thumb{background:#a07a3c;border-radius:4px}',
+            o + ' .bk-vs{display:flex;align-items:center;gap:8px;padding:4px 4px;border-bottom:1px solid rgba(90,63,34,.18)}',
+            o + ' .bk-vn{flex:1;min-width:0;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+            o + ' .bk-vi{font-size:11px;line-height:1;color:#7a6248;white-space:nowrap}',
+            o + ' .bk-vgomb{flex:none;padding:3px 9px;cursor:pointer;font:600 11.5px Arial,sans-serif;background:#3a2713;color:#f0c874;border:1px solid #8a6330;border-radius:4px}',
             o + ' .bk-al{margin:10px 0 2px;text-align:center;font-size:10.5px;font-style:italic;letter-spacing:.02em}',
             o + ' .bk-al a{color:#8b7a63;text-decoration:none}',
             o + ' .bk-al .sziv{color:#d7473f;font-style:normal;font-size:13px;line-height:1;padding:0 2px}',
@@ -616,7 +571,6 @@
         return '<div class="bk-al"><a href="' + htmlVedes(WEBOLDAL) + '" target="_blank" rel="noopener">Crafted with <span class="sziv">\u2665</span> by smcZ</a></div>';
     }
 
-    // A felkinalt targyak, a mezo alatt (csak ez rajzolodik ujra gepeleskor).
     function listaHTML()
     {
         if (!allapot.kereses.trim())
@@ -635,6 +589,19 @@
         return '<div class="bk-lista">' + sorok + '</div><div class="bk-all">' + t.length + ' bolti tárgy' + tobb + '.</div>';
     }
 
+    function talalatListaHTML()
+    {
+        var t = allapot.talalatok;
+        if (!t.length) return '';
+        return '<div class="bk-vlista" data-bk-vlista>' + t.map(function (x, i)
+        {
+            var v = x.varos;
+            return '<div class="bk-vs"><span class="bk-vn" title="' + htmlVedes(v.nev || '') + '">' + htmlVedes(v.nev || 'a város') + '</span>' +
+                '<span class="bk-vi">' + (v.ido != null ? htmlVedes(fmtIdo(v.ido)) : '') + '</span>' +
+                '<button type="button" class="bk-vgomb" data-bk-nyit="' + i + '">Megnyitás \u25B8</button></div>';
+        }).join('') + '</div>';
+    }
+
     function tartalomHTML()
     {
         var targy = allapot.kivalasztott;
@@ -642,30 +609,26 @@
         {
             var h = allapot.haladas;
             var szaz = h ? Math.max(2, Math.round(h.i / h.db * 100)) : 2;
-            return targySorHTML(targy, 'valasztott') +
+            return targySorHTML(targy, 'valasztott') + talalatListaHTML() +
                 '<div class="bk-all" data-bk-uzenet>' + htmlVedes(allapot.uzenet) + '</div>' +
                 '<div class="bk-sav"><i data-bk-sav style="width:' + szaz + '%"></i></div>' +
                 '<button type="button" class="bk-gomb" data-bk-megall>Keresés leállítása</button>';
         }
-        if (targy && (allapot.talalat || allapot.uzenet))
+        if (targy && (allapot.talalatok.length || allapot.uzenet))
         {
-            var ki = targySorHTML(targy, 'valasztott');
-            if (allapot.talalat)
-            {
-                var v = allapot.talalat.varos;
-                ki += '<div class="bk-ok">Kapható: ' + htmlVedes(v.nev || 'a város') + ', ' + htmlVedes(BOLT_NEV[targy.bolt] || '') +
-                    ' (' + allapot.talalat.sorszam + '. város)' + (v.ido != null ? ', útidő kb. ' + htmlVedes(fmtIdo(v.ido)) : '') + '.</div>' +
-                    '<button type="button" class="bk-nyit" data-bk-nyit>Bolt megnyitása \u25B8</button>';
-            }
-            else ki += '<div class="bk-all">' + htmlVedes(allapot.uzenet) + '</div>';
-            return ki + '<button type="button" class="bk-uj" data-bk-uj>Új keresés</button>';
+            var ki = targySorHTML(targy, 'valasztott') + talalatListaHTML();
+            var db = allapot.talalatok.length;
+            if (db) ki += '<div class="bk-all" data-bk-osszeg>' + db + ' találat \u00B7 ' + allapot.kovIdx + ' város átnézve</div>';
+            if (allapot.uzenet) ki += '<div class="bk-all" data-bk-uzenet>' + htmlVedes(allapot.uzenet) + '</div>';
+            return ki + '<div class="bk-lab">' +
+                (allapot.vege ? '' : '<button type="button" class="bk-kov" data-bk-kov>Következő bolt \u25B8</button>') +
+                '<button type="button" class="bk-uj" data-bk-uj>Új keresés</button></div>';
         }
         return '<div class="bk-mezo"><input data-bk-mezo autocomplete="off" spellcheck="false" placeholder="Tárgy neve" value="' + htmlVedes(allapot.kereses) + '">' +
             '<button type="button" class="bk-torlo" data-bk-torlo aria-label="Keresés törlése"' + (allapot.kereses ? '' : ' hidden') + '>\u2715</button></div>' +
             '<div data-bk-lista>' + listaHTML() + '</div>';
     }
 
-    // A jatek sajat targyleirasa a sorokon; ha nem megy, a nev a buborek.
     function buborekok(hol)
     {
         if (!hol) return;
@@ -717,7 +680,7 @@
             }
             catch (e)
             {
-                // nem baj
+
             }
         }
     }
@@ -815,11 +778,15 @@
                 allapot.uzenet = 'Leállítás...';
                 haladasFrissit();
             }
-            else if (el.hasAttribute('data-bk-nyit')) boltNyit();
+            else if (el.hasAttribute('data-bk-nyit')) boltNyit(el.getAttribute('data-bk-nyit'));
+            else if (el.hasAttribute('data-bk-kov')) keresesIndit(allapot.kivalasztott, true);
             else if (el.hasAttribute('data-bk-uj'))
             {
                 allapot.kivalasztott = null;
-                allapot.talalat = null;
+                allapot.talalatok = [];
+                allapot.varosSor = null;
+                allapot.kovIdx = 0;
+                allapot.vege = false;
                 allapot.uzenet = '';
                 rajzol();
             }
@@ -837,7 +804,7 @@
             }
             catch (e)
             {
-                // nem baj
+
             }
             return;
         }
@@ -859,7 +826,7 @@
                     }
                     catch (e2)
                     {
-                        // nem baj
+
                     }
                 });
                 try
@@ -868,7 +835,7 @@
                 }
                 catch (e2)
                 {
-                    // nem baj
+
                 }
                 abl.appendToContentPane(g);
                 try
@@ -878,7 +845,7 @@
                 }
                 catch (e2)
                 {
-                    // marad az alapmeret
+
                 }
                 allapot.ablak = abl;
                 rajzol();
@@ -887,7 +854,7 @@
         }
         catch (e)
         {
-            // tartalek alabb
+
         }
         var box = document.createElement('div');
         box.style.cssText = 'position:fixed;right:70px;top:90px;z-index:99999;width:' + ABLAK_SZEL + 'px;background:#efe2c4;border:1px solid #5b3d1f;border-radius:3px;box-shadow:0 0 0 3px #7a5530,0 8px 22px rgba(0,0,0,.55)';
@@ -920,10 +887,6 @@
         $('#ui_menubar').append($('<div></div>').attr({ 'class': 'ui_menucontainer', 'id': OSZTALY + '-gomb' })
             .append(ikon).append($('<div class="menucontainer_bottom"></div>')));
     }
-
-    /* ================================================================== */
-    /* Frissites (a Munkaruha-valaszto kodjanak atvetele)                  */
-    /* ================================================================== */
 
     function verzioSzam(v)
     {
@@ -998,7 +961,7 @@
             }
             catch (e)
             {
-                // nem baj
+
             }
             frissitesAblak(m[1], valtozasokSzovegbol(txt), false);
         }).catch(function (e)
@@ -1047,7 +1010,7 @@
                 }
                 catch (e)
                 {
-                    // nem sikerult
+
                 }
             }
             bezar();
@@ -1067,7 +1030,7 @@
                 }
                 catch (e2)
                 {
-                    // nem baj
+
                 }
             }
             var abl = wman.open(FRISS_ABLAK_ID, FRISS_ABLAK_CIM);
@@ -1081,7 +1044,7 @@
                     }
                     catch (e2)
                     {
-                        // nem baj
+
                     }
                 });
                 try
@@ -1090,7 +1053,7 @@
                 }
                 catch (e2)
                 {
-                    // nem baj
+
                 }
                 abl.appendToContentPane(tart);
                 bezar = function ()
@@ -1101,7 +1064,7 @@
                     }
                     catch (e2)
                     {
-                        // nem baj
+
                     }
                 };
                 return;
@@ -1109,7 +1072,7 @@
         }
         catch (e)
         {
-            // tartalek alabb
+
         }
         var box = document.createElement('div');
         box.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:99999;width:min(560px,92vw);background:#e8d6b0;border:1px solid #5b3d1f;border-radius:3px;box-shadow:0 0 0 3px #7a5530,0 8px 22px rgba(0,0,0,.55)';
@@ -1124,10 +1087,6 @@
         };
         document.body.appendChild(box);
     }
-
-    /* ================================================================== */
-    /* Indulas                                                             */
-    /* ================================================================== */
 
     var varakozo = setInterval(function ()
     {
