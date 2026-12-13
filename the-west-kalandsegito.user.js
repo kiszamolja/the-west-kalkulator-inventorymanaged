@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West Kalandsegítő
 // @namespace    the-west-kalandsegito
-// @version      1.0.28
+// @version      1.0.29
 // @description  A felvett kalandok munkái és sétái egy helyen: melyik munkát hány kaland kéri, mennyi van még hátra, és egy kattintással megnyitja a munkát vagy megmutatja a helyet a térképen.
 // @author       smcZ
 // @homepageURL  https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/
@@ -82,7 +82,7 @@
     const setTimeout = (f, ms, ...a) => window.setTimeout(f, ksVarIdo(ms), ...a);
     const setInterval = (f, ms, ...a) => window.setInterval(f, ksVarIdo(ms), ...a);
 
-    const VERZIO = "1.0.28";
+    const VERZIO = "1.0.29";
     /* A TESZT-epito ide irja a belyeget. Kiadasi alakban ures. */
     const EPITES = "";
 
@@ -108,7 +108,7 @@
        visszaper nelkul (JSON-kent olvassuk). A ket jelolo sor nem valtozhat. */
     /* VALTOZASOK KEZDETE */
     const VALTOZASOK = [
-        "A dátumhoz kötött részek (ünnepi események is) a wiki napjai szerint nyílnak, pl. „dec. 6-ától (a wiki szerint)”."
+        "A törzs: a totemek csak a Szent kő-rész után esnek, a tárgysor ezt jelzi. A viselendő tárgynál „előbb viseld”."
     ];
     /* VALTOZASOK VEGE */
 
@@ -1294,8 +1294,40 @@ const RECEPT_TEKERCS = {
         });
         return `<span class="tmgombok">${gombok.join("")}</span>`;
     }
+    /* t89a (MrA 2026-12-13 07:02-07:19, mockup 97, "mehet a programozás"): A TÖRZS (61) TOTEMJEI. MERT (MrA): 125
+       Kerítésjavítás után sem esett Kígyó totem; a játék szövege (Helyreállítási munkálatok 711): "Hogy megtaláld a
+       totemjeinket, eggyé kell válnod az állatokkal. Menj a szent sziklához és meditálj, az állatszellemek megmutatják
+       az utat a totemekhez." A Szent kő-rész (712-715) a 711 felvett, nem kész állapotában vehető fel, az állattal a
+       termékhelyen (MÉRT, MrA: a Kígyó felvétele után jelent meg); jutalma csak 700 TP (MÉRT). A tw-calc a totemet
+       feltétel nélkül a munka termékének írja, ezért kézzel rögzítve: a totem-munka addig "előbb: X (Szent kő)". */
+    const KS_SZENTKO = {
+        1956000: { resz: 712, nev: "Kígyó totem", munkabol: "a Kerítésjavításból" },
+        1957000: { resz: 713, nev: "Puma totem", munkabol: "a Vasbányászatból" },
+        1958000: { resz: 714, nev: "Sas totem", munkabol: "az Ezüstbányászatból" },
+        1959000: { resz: 715, nev: "Medve totem", munkabol: "a Ritka drágakövek felkutatásából" }
+    };
+    const KS_SZENTKO_SOR = 61;
+    function ksSzentkoKesz(resz) {
+        try {
+            const k = ksAllKulcs(); if (!k) return false;
+            const st = (ksOlvas(k).sorok || {})[KS_SZENTKO_SOR];
+            return !!st && (st.s || []).map(Number).indexOf(Number(resz)) >= 0;
+        } catch (e) { return false; }
+    }
+    function ksTotemZar(id) {
+        const t = KS_SZENTKO[Number(id)];
+        if (!t || ksSzentkoKesz(t.resz)) return null;
+        return { nev: t.nev, bub: "A " + t.nev + " csak azután esik " + t.munkabol + ", hogy a Szent kőnél a " + t.nev + " kalandot lezártad (a hozzá tartozó állattal a termékhelyen). A játék szövege: „az állatszellemek megmutatják az utat a totemekhez”. A Munkára gomb most is működik, csak még nem esik totem." };
+    }
+    function ksTotemUtanHTML(r) {
+        if (!r || Number(r.g) !== KS_SZENTKO_SOR || r.allapot === "kesz") return "";
+        const t = Object.values(KS_SZENTKO).find(x => x.resz === Number(r.id));
+        return t ? ` <span class="kis">· utána esik a ${esc(t.nev)} ${esc(t.munkabol)}</span>` : "";
+    }
     function targyMuveletHTML(g) {
         if (!(g.hiany > 0)) return "";
+        const tz = ksTotemZar(g.id);
+        if (tz) return `<span class="jel zarva" data-bub="${esc(tz.bub)}">Szent kő után</span> <button type="button" class="gomb halv" data-targymunka="${g.id}" data-bub="${esc(tz.bub)}">Munkára ▸</button>`;
         if (g.forras && g.forras.rejtett) {
             const h = rejtettHiany(g.id);
             /* t68 (19): a lanc feltetelsora mondja meg, mi kell; itt Munkara (halvany, ha hianyzik valami) */
@@ -7242,7 +7274,7 @@ const RECEPT_TEKERCS = {
                        maradnak), a "felvehető: ..." a buborekban */
                     ? `<span class="jel zarva" data-bub="${esc("Szerveridő szerint " + ksElAblakZartTxt(r).replace(/ · .*$/, "") + "; addig a megbízónál nem veheted fel.")}">${esc(ksElAblakMulva(r))}</span>` + (r.mb ? ksMegbizoHTML(r) : "")
                     : ksTavHTML(r.tav) + (r.tav > 0 ? ksWikiTavHTML(r) : "") + (r.tav === 0 ? ksHelybenHTML(r) : "") + (r.tav === 0 && r.mb ? ksMegbizoHTML(r) : "");
-                let x = `<div class="resz"><div class="reszfej szam0${r.tav === 0 && !ez && !kulsoTxt && !felvTxt && !eTxt && !ksElAblakZart(r) ? " felveheto" : ""}" data-resz="${Number(r.id)}"><span>${esc(r.nev)}${r.nevUt ? ` <span class="kis">· ${esc(r.nevUt)}</span>` : ""}${ido}${r.ismElso && r.ismElso.P ? ` <span class="jel valt" data-bub="${esc("Ismétlő változat: a(z) " + r.ismElso.P.nev + " első köre után vehető fel, utána " + r.ismElso.nap + " naponta újra.")}">${Number(r.ismElso.nap)} naponta ismételhető</span> <span class="kis">· a(z) ${esc(r.ismElso.P.nev)} első köre után</span>` : r.ismElso ? ` <span class="jel valt" data-bub="Ismételhető rész (várakozással), nem a kalandsor láncának része.">${Number(r.ismElso.nap) > 0 ? Number(r.ismElso.nap) + " naponta ismételhető" : "ismételhető"}</span>` : (() => { try { const sv = ksVarRef(r).find(x => x.id === Number(r.id)); return sv ? ` <span class="jel valt" data-bub="Leadás után ennyi nap múlva újra felvehető.">${Number(sv.nap)} naponta ismételhető</span>` : ""; } catch (e) { return ""; } })()}${valFJel(r)}${ksLeadJelHTML(r.bek)}</span><span class="tav">${tavHTML}</span></div>`;
+                let x = `<div class="resz"><div class="reszfej szam0${r.tav === 0 && !ez && !kulsoTxt && !felvTxt && !eTxt && !ksElAblakZart(r) ? " felveheto" : ""}" data-resz="${Number(r.id)}"><span>${esc(r.nev)}${r.nevUt ? ` <span class="kis">· ${esc(r.nevUt)}</span>` : ""}${ksTotemUtanHTML(r)}${ido}${r.ismElso && r.ismElso.P ? ` <span class="jel valt" data-bub="${esc("Ismétlő változat: a(z) " + r.ismElso.P.nev + " első köre után vehető fel, utána " + r.ismElso.nap + " naponta újra.")}">${Number(r.ismElso.nap)} naponta ismételhető</span> <span class="kis">· a(z) ${esc(r.ismElso.P.nev)} első köre után</span>` : r.ismElso ? ` <span class="jel valt" data-bub="Ismételhető rész (várakozással), nem a kalandsor láncának része.">${Number(r.ismElso.nap) > 0 ? Number(r.ismElso.nap) + " naponta ismételhető" : "ismételhető"}</span>` : (() => { try { const sv = ksVarRef(r).find(x => x.id === Number(r.id)); return sv ? ` <span class="jel valt" data-bub="Leadás után ennyi nap múlva újra felvehető.">${Number(sv.nap)} naponta ismételhető</span>` : ""; } catch (e) { return ""; } })()}${valFJel(r)}${ksLeadJelHTML(r.bek)}</span><span class="tav">${tavHTML}</span></div>`;
                 /* t50: a felvetelhez kello targyak mindig latszanak (megvan is) */
                 (r.eleresT || []).forEach(t => { x += ksTargySorHTML(t, kep, nevT, ""); });
                 /* t68 (22) */
@@ -7602,7 +7634,8 @@ const RECEPT_TEKERCS = {
         return { h, fel, kell };
     }
     function ksEleresHianyOssze(kell, fel, f) {
-        return [kell.length ? "előbb: " + f(kell) : "", fel.length ? (kell.length ? "vedd fel: " : "előbb vedd fel: ") + f(fel) : ""].filter(Boolean).join("; ");
+        /* t89a (mockup 97): a viselendo targynal "viseld", nem "vedd fel" (az a kalandfelvetelre is ertheto) */
+        return [kell.length ? "előbb: " + f(kell) : "", fel.length ? (kell.length ? "viseld: " : "előbb viseld: ") + f(fel) : ""].filter(Boolean).join("; ");
     }
     function ksEleresHianyTeljes(r, nev) {
         const { h, fel, kell } = ksEleresHianyResz(r, nev);
