@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West Kalandsegítő
 // @namespace    the-west-kalandsegito
-// @version      1.0.29
+// @version      1.0.30
 // @description  A felvett kalandok munkái és sétái egy helyen: melyik munkát hány kaland kéri, mennyi van még hátra, és egy kattintással megnyitja a munkát vagy megmutatja a helyet a térképen.
 // @author       smcZ
 // @homepageURL  https://kiszamolja.github.io/the-west-kalkulator-inventorymanaged/
@@ -82,7 +82,7 @@
     const setTimeout = (f, ms, ...a) => window.setTimeout(f, ksVarIdo(ms), ...a);
     const setInterval = (f, ms, ...a) => window.setInterval(f, ksVarIdo(ms), ...a);
 
-    const VERZIO = "1.0.29";
+    const VERZIO = "1.0.30";
     /* A TESZT-epito ide irja a belyeget. Kiadasi alakban ures. */
     const EPITES = "";
 
@@ -108,7 +108,8 @@
        visszaper nelkul (JSON-kent olvassuk). A ket jelolo sor nem valtozhat. */
     /* VALTOZASOK KEZDETE */
     const VALTOZASOK = [
-        "A törzs: a totemek csak a Szent kő-rész után esnek, a tárgysor ezt jelzi. A viselendő tárgynál „előbb viseld”."
+        "Időszakos rész a kocsmai megbízónál csak akkor „most felvehető”, ha a játék már adja (naponta egyszer megnézi), pl. Karácsonyi angyal: „dec. 24-étől”.",
+        "A KO-jelző és az eseménytárgy-jelző (napi nyitható csomagok az aranyrögnél) kikerült a Kalandsegítőből: a Mindent bele! szkriptben vannak."
     ];
     /* VALTOZASOK VEGE */
 
@@ -4491,10 +4492,106 @@ const RECEPT_TEKERCS = {
             bub: "A wiki szerint évente " + (KS_HO_BAN.indexOf(txt) >= 0 ? txt : ablakSz) + " vehető fel" + (egesz ? "" : " (" + ora(k) + "-" + ora(v) + ", szerveridő)") +
                 ". Az időpont évről évre eltérhet; ha a játékban már felvehető, a megbízónál látod." };
     }
+    /* t89e (MrA 2026-12-14 11:47-12:03, mockup 98b, "Kalandsorok fül naponta egyszer kérhet"): IDOSZAKOS RESZ A KOCSMAI
+       MEGBIZO NAPI LISTAJA SZERINT. MERT: a Karácsonyi angyal (274, seriff) "most felvehető" volt dec. 14-en, pedig a
+       jatek csak dec. 24-tol adja (tw-calc: dec. 24. 00:00 - dec. 31. 23:59, 2021; wikis datum nincs). A tw-calc tobbnapos
+       datuma nem megbizhato (t16i), ezert a jatek dont: a Kalandsorok ful a kocsmai megbizo kalandlistajat (quest_employer)
+       naponta egyszer keri (szerverido szerinti nap, a fulon, megbizonkent egy kerest), a nap listaja F5 utan is megmarad.
+       Csak most felveheto (tav 0), idoszakos, kocsmai megbizos, wikis datum nelkuli reszre. A listaban nincs, es a lekereskor
+       is felveheto volt -> "még zárva"; ha a lista meg nincs (vagy a resz azota lett felveheto), a tw-calc datuma idenre
+       vetitve dont (azon kivul zart, belul a regi). Az Idozitett ful 10 perces kerese valtozatlan. Idozito nem ker. */
+    const KS_MEGB_NAP = "smcz-kalandsegito-megbnap";
+    const ksMegbNapKell = new Map();
+    const ksMegbNapKert = new Set();
+    let ksMegbNapFut = false, ksMegbNapIdozit = false;
+    const ksMaiNap = () => new Date(szerverIdo().fal).toISOString().slice(0, 10);
+    function ksMegbNapOlvas() {
+        try { const o = JSON.parse(GM_getValue(KS_MEGB_NAP, "null")); return o && o.nap === ksMaiNap() && o.m ? o : null; } catch (e) { return null; }
+    }
+    function ksMegbNapLeker() {
+        ksMegbNapIdozit = false;
+        if (ksMegbNapFut) return;
+        const nap = ksMaiNap();
+        const kulcsok = [...ksMegbNapKell.keys()].filter(k => !ksMegbNapKert.has(nap + "|" + k));
+        if (!kulcsok.length) return;
+        const A = jatek().Ajax;
+        if (!A || typeof A.remoteCall !== "function") return;
+        ksMegbNapFut = true;
+        const kov = i => {
+            if (i >= kulcsok.length) { ksMegbNapFut = false; if (latszik && beall.ful === "sor") ksSorRajzKesobb(); return; }
+            const k = kulcsok[i];
+            ksMegbNapKert.add(nap + "|" + k);
+            const t0 = [...(ksMegbNapKell.get(k) || [])];
+            ksMegbNapKell.delete(k);
+            try {
+                A.remoteCall("quest_employer", "", { employer: k }, json => {
+                    try {
+                        const open = json && json.employer && Array.isArray(json.employer.open) ? json.employer.open : null;
+                        if (open) {
+                            const o = ksMegbNapOlvas() || { nap, m: {} };
+                            o.m[k] = { ido: Date.now(), l: open.map(q => Number(q.id)), t0 };
+                            GM_setValue(KS_MEGB_NAP, JSON.stringify(o));
+                        }
+                    } catch (e) { /* nem baj */ }
+                    setTimeout(() => kov(i + 1), 500);
+                });
+            } catch (e) { ksMegbNapFut = false; }
+        };
+        kov(0);
+    }
+    /* a tw-calc datuma idenre vetitve: { nyitva, kovTxt ("dec. 24-étől"), ablak ("dec. 24. 00:00 - dec. 31. 23:59") } vagy null */
+    function ksTwcEvesAblak(x) {
+        const tw = twcDatumAblak(x);
+        if (!tw) return null;
+        const a = new Date(tw.kezd), b = new Date(tw.veg);
+        const most = szerverIdo().fal, ev = new Date(most).getUTCFullYear();
+        const ms = (e, d) => Date.UTC(e, d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes());
+        let nyitva = false, kovKezd = null;
+        for (const e of [ev - 1, ev, ev + 1]) {
+            const kk = ms(e, a);
+            let vv = ms(e, b);
+            if (vv < kk) vv = ms(e + 1, b);
+            if (most >= kk && most <= vv) nyitva = true;
+            if (kk > most && (kovKezd == null || kk < kovKezd)) kovKezd = kk;
+        }
+        const rag = n => { const r0 = KS_NAP_RAG[n] || "én"; return r0 === "jén" ? "jétől" : r0 === "án" ? "ától" : "étől"; };
+        const kd = kovKezd != null ? new Date(kovKezd) : null;
+        const kovTxt = kd ? KS_HO_ROVID[kd.getUTCMonth()] + " " + kd.getUTCDate() + "-" + rag(kd.getUTCDate()) : "";
+        const sz = d => KS_HO_ROVID[d.getUTCMonth()] + " " + d.getUTCDate() + ". " + falOra(d.getTime());
+        return { nyitva, kovTxt, ablak: sz(a) + " - " + sz(b) };
+    }
+    function ksMegbNapZart(r) {
+        if (!r || r.allapot !== "hatra" || r.tav !== 0) return undefined;
+        const k = String(r.mb || "");
+        if (!KOCSMAI.has(k) || !ksIdoszakosE(r)) return undefined;
+        const id = Number(r.id), tw = ksTwcEvesAblak(r.x);
+        const nev = (r.mn || "a megbízó").replace(/,.*$/, "");
+        const twMondat = tw ? " A tw-calc szerint évente " + tw.ablak + " vehető fel; az időpont évről évre eltérhet." : "";
+        const o = ksMegbNapOlvas(), e = o && o.m[k];
+        if (e && Array.isArray(e.l)) {
+            if (e.l.indexOf(id) >= 0) return null;
+            if (Array.isArray(e.t0) && e.t0.indexOf(id) >= 0) {
+                const kov = tw && !tw.nyitva ? tw.kovTxt : "";
+                return { txt: "még zárva" + (kov ? " · " + kov + " (a tw-calc szerint)" : ""), kov, megb: true,
+                    bub: "még zárva. " + nev + " mai kalandlistájában nincs benne (lekérve: " + falTeljes(e.ido + szerverIdo().off * 60000) + ", szerveridő)." + twMondat +
+                        " A listát a szkript naponta egyszer, a nap első Kalandsorok-megnyitásakor kéri újra." };
+            }
+        } else if (latszik && beall.ful === "sor" && !ksMegbNapKert.has(ksMaiNap() + "|" + k)) {
+            if (!ksMegbNapKell.has(k)) ksMegbNapKell.set(k, new Set());
+            ksMegbNapKell.get(k).add(id);
+            if (!ksMegbNapIdozit) { ksMegbNapIdozit = true; setTimeout(ksMegbNapLeker, 0); }
+        }
+        if (tw && !tw.nyitva && tw.kovTxt)
+            return { txt: tw.kovTxt + " (a tw-calc szerint)", kov: tw.kovTxt, megb: true,
+                bub: "Ma még nem néztük meg " + nev + " listáját (a kérés a Kalandsorok fül megnyitásakor indul)." + twMondat };
+        return undefined;
+    }
     function ksReszEsemZart(r) {
         if (!r) return null;
         const wz = ksWikiZart(r.id);
         if (wz !== undefined) return wz;
+        const mz = ksMegbNapZart(r);
+        if (mz !== undefined) return mz;
         return r.g ? ksEsemZart(r.g, r.x) : null;
     }
     /* t88za (MrA, 2026-10-30 05:24, 6b, mockup 85 / 87, "programozhatod"):
@@ -7192,7 +7289,7 @@ const RECEPT_TEKERCS = {
             /* t16n (MrA): a homokora a kalandsor blokkjaban is, a jatek mondataval */
             const sorOra = s.idoKorlat ? `<span class="homokora" data-bub="${esc(s.korlat || KS_IDOSZAK_BUB)}" role="img" aria-label="Időkorlátos"></span>` : "";
             const bal = `<div class="oszlop"><span class="nev">${esc(s.cim)}${sorOra}${tu}</span><span class="alcim">${s.ismSor ? "ismételhető: csak a felvett részek" : kesz.length + " / " + R.filter(r => r.allapot !== "ki").length + " kész" + (felv.length ? " · most: " + esc(felv.map(r => r.nev).join(", ")) : "")}</span></div><div class="linkek">${wiki}${tc}</div>`;
-            h += `<div class="csoport${s.lejart ? " lejart" : ""}" id="ks-${s.group}">` + fejK(ksFejHTML(kulcs, bal, (s.ismSor ? felv.length + " felvéve" : (R.some(ksMostFelveheto) ? `<span class="jel felv">most felvehető</span> ` : "") + (s.kesz ? "kész" + (() => { try { const n = ksJutLancHatra((agAdat || {})[s.group] || ksDbSor(s.group)); return n ? ` <span class="jel jutl">a jutalomból még ${n} lépés</span>` : ""; } catch (e) { return ""; } })() : (hatraOssz.length - utLevon - ismV.size) + " hátravan") + (valDbS ? ", " + valDbS + " választás" : "")) + " " + ujra));
+            h += `<div class="csoport${s.lejart ? " lejart" : ""}" id="ks-${s.group}">` + fejK(ksFejHTML(kulcs, bal, (s.ismSor ? felv.length + " felvéve" : (R.some(ksMostFelveheto) ? `<span class="jel felv">most felvehető</span> ` : (() => { try { const z = R.map(r => r.allapot === "hatra" && r.tav === 0 ? ksReszEsemZart(r) : null).find(z => z && z.megb); return z ? `<span class="jel zarva" data-bub="${esc(z.bub)}">${esc(z.kov || "még zárva")}</span> ` : ""; } catch (e) { return ""; } })()) + (s.kesz ? "kész" + (() => { try { const n = ksJutLancHatra((agAdat || {})[s.group] || ksDbSor(s.group)); return n ? ` <span class="jel jutl">a jutalomból még ${n} lépés</span>` : ""; } catch (e) { return ""; } })() : (hatraOssz.length - utLevon - ismV.size) + " hátravan") + (valDbS ? ", " + valDbS + " választás" : "")) + " " + ujra));
             if (ksZartE(kulcs)) { h += `</div>`; return; }
             /* t74 (Terv 28): a valasztas-csoportok (felvett ag: valF, meg nem felvett: valaszt) */
             let agI = null;
@@ -12835,435 +12932,6 @@ span.kicsikep.ures{background:transparent}
         varo++;
         setTimeout(indit, 500);
     }
-    /* t88zf (MrA, 2026-11-01 13:27 "kerüljön be ... a Kalandsegítőbe", 13:49 "javítsuk és rakjuk bele"): ESEMÉNYTÁRGY-JELZŐ.
-       A külön próbaszkript (Eseménytárgy-jelző 0.1.7, esemenytargy/ATADAS-esemenytargy-0.1.0.md) tábla-része, a kapszula
-       nélkül. Önálló blokk: saját változók, saját elemek (smcz-et-tabla, shadow DOM), saját hibakezelés; a Kalandsegítő
-       semmijét nem hívja és nem írja. Kérés nincs; a játékban csak olvas (Bag, ItemManager, Game.sesData, BuffList,
-       ServerDate), a játék jelzéseire saját figyelőt tesz. A futó esemény pénznemét adó tárgyak: időkapusok
-       visszaszámlálóval (legfeljebb kettő), azonnal nyithatók egy zöld ikonnal; a tábla az aranyrög fölött; kattintás:
-       felszerelés ezekre a tárgyakra szűrve; buborék: pontos idők, darab, összeg, aláírás. */
-    function ksEsemenyJelzo() {
-        const JEL = "kalandsegito" + (EPITES ? "-" + EPITES : "");
-        const CDN = "https://westhu.innogamescdn.com/images/";
-        const ID_TABLA = "smcz-et-tabla";
-        /* MÉRT (The West Essentials QIS, 'events' minták): eseménykulcs (Game.sesData) -> a pénznemet adó minta-tárgy alapja.
-           A pénznem SZAVÁT a játék tárgylistájából olvassuk (pl. "Körömvirág"), így a nyelv is a játéké. */
-        const PENZ_MINTA = { Hearts: 2561, Easter: 2590, Independence: 2619, Octoberfest: 371, DayOfDead: 2675 };
-
-        const J = () => (typeof unsafeWindow !== "undefined" ? unsafeWindow : window);
-        const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
-        const norm = s => String(s == null ? "" : s).replace(/\+|\d/g, "").replace(/[.,]/g, "").replace(/:.+/, ":").replace(/\s+/g, " ").trim().toLowerCase();
-        const szam = s => { const m = /(\d[\d.,]*)/.exec(String(s || "")); return m ? Number(m[1].replace(/[.,]/g, "")) || 0 : 0; };
-        const kep = u => { u = String(u || ""); if (!u) return ""; if (/^https?:/i.test(u)) return u; if (u[0] === "/") return CDN.replace(/\/images\/$/, "") + u; if (/^images\//.test(u)) return CDN.replace(/images\/$/, "") + u; return CDN + u; };
-
-        function szerverMs() {
-            try { const SD = J().ServerDate; if (typeof SD === "function") return new SD().getTime(); } catch (e) { /* - */ }
-            return Date.now();
-        }
-        function helyiIdo(szervMp) {
-            const d = new Date(Date.now() + (szervMp * 1000 - szerverMs()));
-            return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-        }
-        /* 0.1.6: a tábla visszaszámlálója (MrA 13:20-13:23): egy óra felett óra:perc HÁTRALÉVŐ idő (6:29), alatta perc
-           (29p), az utolsó percben másodperc (45mp), lejárva MOST. A pontos nyitási idő a buborékban. */
-        /* 1.0.18 (MrA 17:04-17:07, mockup 93j): a "6:29" orának latszott; most "6ó 29p", az egyseg kisebb betuvel, a szam
-           es az egyseg kozott vekony szokoz; a perc egyjegyu is lehet (2ó 5p), mint a jatekban. HTML-t ad (csak szamok). */
-        function rovidHatra(mp) {
-            mp = Math.max(0, Math.floor(mp));
-            const e = t => `<span class="u">${t}</span>`;
-            if (mp >= 3600) return Math.floor(mp / 3600) + e("ó") + "\u2009" + Math.floor(mp % 3600 / 60) + e("p");
-            if (mp >= 60) return Math.floor(mp / 60) + e("p");
-            return Math.max(1, mp) + e("mp");
-        }
-        function hatraSzoveg(mp) {
-            mp = Math.max(0, Math.round(mp));
-            const n = Math.floor(mp / 86400), o = Math.floor(mp % 86400 / 3600), p = Math.floor(mp % 3600 / 60);
-            if (n) return n + " nap" + (o ? " " + o + " ó" : "");
-            if (o) return o + " ó " + p + " p";
-            return Math.max(1, p) + " p";
-        }
-
-        /* ---- adat ---- */
-        function penz() {
-            const G = J(), ses = (G.Game && G.Game.sesData) || {}, IM = G.ItemManager;
-            for (const ev of Object.keys(ses)) {
-                const b = PENZ_MINTA[ev];
-                if (!b || !IM) continue;
-                let o = null;
-                try { o = typeof IM.getByBaseId === "function" ? IM.getByBaseId(b) : null; } catch (e) { o = null; }
-                if (!o) try { o = IM.get(b * 1000); } catch (e) { o = null; }
-                const ub = o && Array.isArray(o.usebonus) ? o.usebonus.find(x => norm(x)) : null;
-                if (ub) return { ev, szo: norm(ub), nev: String(ub).replace(/^[\s\d.,+]+/, "").trim() };
-            }
-            return null;
-        }
-        function taskaDarabok() {
-            const G = J(), B = G.Bag;
-            if (!B) return [];
-            if (B.items_by_id && typeof B.items_by_id === "object") return Object.keys(B.items_by_id).map(k => B.items_by_id[k]).filter(Boolean);
-            const l = [], lat = new Set(), M = G.ItemManager && typeof G.ItemManager.getAll === "function" ? G.ItemManager.getAll() : {};
-            Object.keys(M).forEach(k => {
-                const o = M[k]; if (!o) return;
-                const b = o.item_base_id != null ? o.item_base_id : Math.floor(Number(o.item_id) / 1000);
-                if (lat.has(b)) return; lat.add(b);
-                try { (B.getItemsByBaseItemId(b) || []).forEach(x => l.push(x)); } catch (e) { /* - */ }
-            });
-            return l;
-        }
-        function adat() {
-            const p = penz();
-            if (!p) return null;
-            const G = J(), cd = (G.BuffList && G.BuffList.cooldowns) || {}, most = szerverMs() / 1000;
-            const ido = [], azonnal = [];
-            taskaDarabok().forEach(it => {
-                const o = it && it.obj;
-                if (!o || o.usetype !== "use") return;
-                const ub = (Array.isArray(o.usebonus) ? o.usebonus : []).find(x => norm(x) === p.szo);
-                if (!ub) return;
-                if (typeof it.lifetime === "number" && it.lifetime <= 0) return;
-                /* 1.0.18/t88zh (MrA 18:57-18:58, MÉRT kérés nélkül): nyitás után a táska tárgyán a RÉGI, lejárt idő marad
-                   (Virágcserép cooldown 526 mp-cel a múltban), az új a BuffList.cooldowns-ban van (time ms-ban, +11 ó 22 p);
-                   ezért a jelző MOST-ot mutatott. A kettő közül a későbbi számít. */
-                let c = Number(it.cooldown) || 0;
-                const b = cd[o.item_id] || cd[String(o.item_id)];
-                if (b && Number(b.time) > 0) c = Math.max(c, Number(b.time) / 1000);
-                const db = Number(it.count) || 1, ad = szam(ub);
-                const x = { it, nev: o.name, kep: kep(o.image), ad, db, lejar: typeof it.lifetime === "number" ? it.lifetime : null };
-                if (c > 0) { x.mikor = c; x.most = c <= most; ido.push(x); } else azonnal.push(x);
-            });
-            ido.sort((a, b) => a.mikor - b.mikor);
-            const osszeg = azonnal.reduce((s, x) => s + x.ad * x.db, 0);
-            return { penz: p, ido, azonnal, osszeg, most };
-        }
-
-        /* ---- buborék és kattintás ---- */
-        function bubHTML(a, csakIdo) {
-            const s = [];
-            a.ido.forEach(x => {
-                s.push("<b>" + esc(x.nev) + "</b>: " + esc(x.ad + " " + a.penz.nev) +
-                    "<br>" + (x.most ? "<span style='color:#2e7d1a'><b>Most nyitható</b></span>" : "Nyitható: <b>" + helyiIdo(x.mikor) + "</b> (" + hatraSzoveg(x.mikor - a.most) + " múlva)") +
-                    (x.lejar != null ? "<br><i>Megsemmisül: " + hatraSzoveg(x.lejar) + " múlva</i>" : ""));
-            });
-            if (!csakIdo) a.azonnal.forEach(x => s.push("<b>" + esc(x.nev) + "</b>" + (x.db > 1 ? " ×" + x.db : "") + ": " + esc(x.ad * x.db + " " + a.penz.nev) + " <span style='color:#2e7d1a'>(most nyitható)</span>"));
-            if (!csakIdo && (a.azonnal.length > 1 || (a.azonnal.length && a.osszeg))) s.push("Azonnal nyitható összesen: <b>" + esc(a.osszeg + " " + a.penz.nev) + "</b>");
-            s.push("<span style='font-size:11px;color:#6a5030'>Kattintás: felszerelés, ezekre a tárgyakra szűrve</span>");
-            /* smcZ aláírás, a Kalandsegítő frissítés-ablakának mintájára (11px Arial, halvány, jobbra; piros szív) */
-            return "<div style='max-width:280px;line-height:16px'>" + s.join("<br>") +
-                "<div style='margin-top:6px;text-align:right;font:11px Arial,sans-serif;color:rgba(43,33,25,.45)'>Crafted with <span style='color:#d7473f;font-size:13px;padding:0 2px'>\u2665</span> by smcZ</div></div>";
-        }
-        function bubKot(host, html) {
-            try {
-                const G = J(), jq = G.jQuery || G.$;
-                if (!jq || typeof G.MousePopup !== "function") return;
-                jq(host).removeMousePopup && jq(host).removeMousePopup();
-                jq(host).addMousePopup(new G.MousePopup(html));
-            } catch (e) { /* buborék nélkül is működik */ }
-        }
-        function felszereles(csakIdo) {
-            const a = utolso;
-            if (!a) return;
-            const l = (csakIdo ? a.ido : a.ido.concat(a.azonnal)).map(x => x.it);
-            try {
-                const G = J();
-                if (G.Wear && typeof G.Wear.open === "function") G.Wear.open();
-                const szur = () => { try { if (G.Inventory && typeof G.Inventory.showSearchResult === "function") G.Inventory.showSearchResult(l); } catch (e) { /* - */ } };
-                szur(); setTimeout(szur, 400);
-            } catch (e) { /* - */ }
-        }
-
-        /* ---- közös rajz ---- */
-        const STILUS = `:host{all:initial}
-    .sz{font:400 17.3333px Arial,Verdana,sans-serif;color:rgb(248,197,124);text-shadow:1px 1px 1px #000;white-space:nowrap}
-    .most{color:#9be35a;text-shadow:1px 1px 1px #000,0 0 6px #5fbf2a;animation:p 1.6s ease-in-out infinite}
-    @keyframes p{50%{opacity:.55}}`;
-        let utolso = null, ui = null;
-        function uiSzulo() { return document.getElementById("user-interface") || document.body; }
-        function gazda(id) {
-            let h = document.getElementById(id);
-            if (h) return h;
-            h = document.createElement("div"); h.id = id;
-            h.style.cssText = "position:fixed;z-index:16;display:none";
-            h.attachShadow({ mode: "open" });
-            uiSzulo().appendChild(h);
-            return h;
-        }
-
-        /* ---- 1) TÁBLA az aranyrög alatt (nem mozgatható) ----
-           0.1.3 (mockup 93g): csak az időkapus tárgyak, legfeljebb kettő, mindegyik a saját ikonjával és idejével (vagy zöld
-           MOST). A tábla a tartalomhoz nyúlik: a játék számlálóképéből (180x36, MÉRT) három részből rakjuk össze. Mindkét vég a
-           kép JOBB vége (a bal tükrözve, így nincs az ikonhoz tervezett bal oldal és illesztési vonal), a közép ismétlődő szelet;
-           a betét (115x25, a kép 0 -36 része) ugyanígy: tükrözött jobb vég, ismétlődő közép, jobb vég. */
-        const TAB_H = 36, TAB_VEG = 33, TAB_MIN = 180, TAB_MAX = 2;
-        const SPR = `url("${CDN}interface/custom_unit_counter_sprite.png?2")`;
-        const szelet = (x, y, w, h, cls, bx, tukor) => `<div class="sl" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px${tukor ? ";transform:scaleX(-1)" : ""}"><div class="${cls}" style="left:${-bx}px"></div></div>`;
-        function tablaKeret(W) {
-            const l = [szelet(0, 0, TAB_VEG, TAB_H, "f", 180 - TAB_VEG, true), szelet(W - TAB_VEG, 0, TAB_VEG, TAB_H, "f", 180 - TAB_VEG, false)];
-            for (let x = TAB_VEG; x < W - TAB_VEG; x += 30) l.push(szelet(x, 0, Math.min(30, W - TAB_VEG - x), TAB_H, "f", 75, false));
-            const bL = TAB_VEG, bW = W - 2 * TAB_VEG, VB = 8;
-            l.push(szelet(bL, 3, VB, 25, "b", 115 - VB, true), szelet(bL + bW - VB, 3, VB, 25, "b", 115 - VB, false));
-            for (let x = bL + VB; x < bL + bW - VB; x += 50) l.push(szelet(x, 3, Math.min(50, bL + bW - VB - x), 25, "b", 30, false));
-            return l.join("");
-        }
-        function tablaRajz(a) {
-            const h = gazda(ID_TABLA);
-            if (!h.__kotve) {
-                h.__kotve = true;
-                ["mousedown", "touchstart", "pointerdown", "dblclick", "wheel", "contextmenu"].forEach(tp => h.addEventListener(tp, e => e.stopPropagation()));
-                /* 0.1.6: telefonon hosszan nyomva (fél mp) nem nyílik a felszerelés, hogy a buborék olvasható legyen.
-                   0.1.7 (MrA iPhone képe): a játék saját buboréka (MousePopup) iOS-en hosszú nyomásra magától megjelenik,
-                   ezért a saját panel megszűnt (két ablak volt); a rövid koppintás marad felszerelés. */
-                let nyom = null, hosszu = false;
-                const elenged = () => { if (nyom) { clearTimeout(nyom.t); nyom = null; } };
-                h.addEventListener("pointerdown", e => {
-                    hosszu = false; elenged();
-                    if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
-                    nyom = { x: e.clientX, y: e.clientY, t: setTimeout(() => { nyom = null; hosszu = true; }, 500) };
-                });
-                h.addEventListener("pointermove", e => { if (nyom && Math.hypot(e.clientX - nyom.x, e.clientY - nyom.y) > 10) elenged(); });
-                h.addEventListener("pointerup", elenged);
-                h.addEventListener("pointercancel", elenged);
-                h.addEventListener("contextmenu", e => { if (hosszu || nyom) e.preventDefault(); });
-                h.addEventListener("click", e => { e.stopPropagation(); if (hosszu) { hosszu = false; return; } felszereles(); });
-            }
-            const buy = document.getElementById("buy"), szaml = document.querySelector(".custom_unit_counter");
-            if (!a || (!a.ido.length && !a.azonnal.length) || !buy) { h.style.display = "none"; return; }
-            /* 0.1.4 (mockup 93h 2. eset): időkapus tárgyak (legfeljebb kettő) idővel vagy zöld MOST, a végén az azonnal
-               nyitható tárgyak EGY zöld fényű ikonnal (az elsőé), szám nélkül; a darabok és az összeg a buborékban. */
-            const elemek = a.ido.slice(0, TAB_MAX).map(x => `<span class="el${x.most ? " m" : ""}"><img src="${esc(x.kep)}" alt=""><span class="sz${x.most ? " most" : ""}">${x.most ? "MOST" : rovidHatra(x.mikor - a.most)}</span></span>`).join("") +
-                (a.azonnal.length ? `<span class="el m az"><img src="${esc(a.azonnal[0].kep)}" alt=""></span>` : "");
-            const rb = buy.getBoundingClientRect();
-            const top = Math.round(szaml ? szaml.getBoundingClientRect().top : rb.bottom - 12);
-            const rajz = W => {
-                const left = Math.round(rb.left + rb.width / 2 - W / 2);
-                h.style.cssText = `position:fixed;z-index:16;left:${left}px;top:${top}px;width:${W}px;height:${TAB_H}px;cursor:pointer;display:block;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none`;
-                /* 0.1.4: a tábla az aranyrög FÖLÖTT (MrA: a rög alsó íve takarva lehet), nincs kivágás */
-                h.shadowRoot.innerHTML = `<style>${STILUS}
-    .sl{position:absolute;overflow:hidden}
-    .f{position:absolute;top:0;width:180px;height:36px;background:${SPR} no-repeat 50% 0}
-    .b{position:absolute;top:0;width:115px;height:25px;background:${SPR} no-repeat 0 -36px}
-    .ert{position:absolute;left:${TAB_VEG}px;top:3px;width:${W - 2 * TAB_VEG}px;height:25px;display:flex;justify-content:center;align-items:center}
-    .tart{display:inline-flex;align-items:center;gap:5px;line-height:25px}
-    .el{display:inline-flex;align-items:center;gap:3px}
-    .ert .sz{font-size:14px}
-    .u{font-size:11px}
-    .el img{width:18px;height:18px;box-sizing:border-box;border:1px solid #1a1008;border-radius:3px;object-fit:contain}
-    .el.m img{border-color:#6fbf3a;box-shadow:0 0 5px 1px #8fe04f}</style>
-    ${tablaKeret(W)}<div class="ert"><span class="tart">${elemek}</span></div>`;
-            };
-            rajz(TAB_MIN);
-            /* szélesség a tartalomhoz: a két vég (33-33 px) és a betét szélétől 6-6 px (1.0.18, mockup 93j; előtte -2 volt,
-               ezért a szöveg a betét lekerekített falára ért, MrA 17:04 képe) */
-            const t = h.shadowRoot.querySelector(".tart"), tw = t ? Math.ceil(t.getBoundingClientRect().width || t.scrollWidth || 0) : 0;
-            const W = Math.max(TAB_MIN, tw + 2 * TAB_VEG + 12);
-            if (W !== TAB_MIN) rajz(W);
-            helyIgazit();
-            bubKot(h, bubHTML(a));
-        }
-        /* t88zk (MrA, 2026-11-12 19:37-19:51, "programozhatod"): A TABLA ELMASZOTT. MrA: telefonon nagyitas/kicsinyites
-           utan (gepen egyszer) a tabla elmozdult az aranyrogtol, es F5-ig nem allt vissza. MERT (MrA 19:38, rendes
-           allapotban): position fixed, szulo #user-interface, a tabla kozepe = a rog kozepe (1240), gorgetes 0, skala 1;
-           elmaszott allapot meg nincs mérve. Ket lehetseges ok: (1) az oldal / a nagyitott nezet elgordul, a tabla csak
-           percenkent es a jatek jelzeseire igazodott; (2) a jatek a feluletet (szulo) atmeretezi/eltolja, ilyenkor a fixed
-           a szulohoz merodik, es minden ujraszamolas ugyanugy melle tesz. Mindkettore: a tabla a kirajzolas utan MERI a
-           sajat helyet, es az elterest (a szulo skalajaval osztva) visszaallitja; gorgeteskor, a nagyitott nezet
-           valtozasakor es masodpercenkent (csak ha latszik; ket getBoundingClientRect) ujra. Keres nincs. */
-        function helyIgazit() {
-            try {
-                const h = document.getElementById(ID_TABLA), buy = document.getElementById("buy");
-                if (!h || !buy || h.style.display === "none") return;
-                const W = parseFloat(h.style.width) || 0, r = h.getBoundingClientRect(), rb = buy.getBoundingClientRect();
-                if (!W || !r.width || !rb.width) return;
-                const szaml = document.querySelector(".custom_unit_counter");
-                const celBal = rb.left + rb.width / 2 - r.width / 2;
-                const celFent = szaml ? szaml.getBoundingClientRect().top : rb.bottom - 12;
-                const skala = r.width / W || 1;
-                const dx = celBal - r.left, dy = celFent - r.top;
-                if (Math.abs(dx) > 1) h.style.left = Math.round((parseFloat(h.style.left) || 0) + dx / skala) + "px";
-                if (Math.abs(dy) > 1) h.style.top = Math.round((parseFloat(h.style.top) || 0) + dy / skala) + "px";
-            } catch (e) { /* a jelzo hibaja a Kalandsegitot nem allitja meg */ }
-        }
-
-        /* ---- frissítés ---- */
-        let idozito = null, kesleltet = null;
-        function rajzol() {
-            if (idozito) { clearTimeout(idozito); idozito = null; }
-            let a = null;
-            try { a = adat(); } catch (e) { a = null; }
-            if (a && !a.ido.length && !a.osszeg) a = null;
-            utolso = a;
-            try { tablaRajz(a); } catch (e) { /* a jelző hibája a Kalandsegítőt nem állítja meg */ }
-            if (a && a.ido.length) {
-                /* 0.1.6: a visszaszámláló váltásakor rajzol újra: az utolsó percben másodpercenként, egyébként amikor a kiírt
-                   perc változik (legfeljebb 60 mp). Helyi óra, kérés nincs. */
-                const kov = a.ido.filter(x => !x.most).map(x => x.mikor - a.most);
-                const mp = kov.length ? Math.min(...kov.map(r => r <= 60 ? (r - Math.floor(r)) || 1 : (r % 60) || 60)) : 60;
-                idozito = setTimeout(rajzol, Math.max(250, Math.round(mp * 1000) + 30));
-            }
-        }
-        function kesobb() { if (kesleltet) clearTimeout(kesleltet); kesleltet = setTimeout(() => { kesleltet = null; rajzol(); }, 1000); }
-
-        let varo = 0;
-        function indit() {
-            const G = J();
-            /* egy oldalon csak egy jelző fusson (éles és TESZT Kalandsegítő együtt) */
-            if (G.__smczEsemenyJelzo && G.__smczEsemenyJelzo !== JEL) return;
-            G.__smczEsemenyJelzo = JEL;
-            if (!(G.Bag && G.ItemManager && G.Game && G.EventHandler) && varo++ < 120) { setTimeout(indit, 500); return; }
-            try {
-                ["inventory_loaded", "inventory_changed", "cooldown_changed", "item_lifetime_changed", "item_used", "bag_add"].forEach(n => G.EventHandler.listen(n, kesobb));
-            } catch (e) { /* - */ }
-            window.addEventListener("resize", () => { if (utolso) tablaRajz(utolso); });
-            /* t88zk: gorgetes (barmelyik elem, elkapva), a nagyitott nezet valtozasa, es masodpercenkent ellenorzes */
-            window.addEventListener("scroll", helyIgazit, { capture: true, passive: true });
-            try { if (window.visualViewport) { visualViewport.addEventListener("resize", helyIgazit); visualViewport.addEventListener("scroll", helyIgazit); } } catch (e) { /* - */ }
-            setInterval(helyIgazit, 1000);
-            rajzol();
-            setTimeout(rajzol, 3000);
-        }
-        try { if (J().__smczEtProba) J().__smczEt = { adat, rajzol, penz, helyiIdo, helyIgazit }; } catch (e) { /* - */ }
-        indit();
-    }
     indit();
-    try { ksEsemenyJelzo(); } catch (e) { /* a Kalandsegítő enélkül is fut */ }
-
-    /* KO / PARBAJVEDELEM JELZO (MrA 2026-12-01 15:11: "emelj át a eredménysegítőből a KO és védettség visszajelzőt"). Az
-       Eredmény-segítő t3/t4 jelzője (claude/eredmenysegito-forras-t9.js, koIndit; MERES 14. pont, mockup-eredmenysegito-ko),
-       valtozatlan rajzzal es szovegekkel. Onallo blokk: sajat elemek, sajat hibakezeles, a Kalandsegítő semmijét nem hívja.
-       Character.getMandatoryDuelProtection(): a kiütés vége, Character.getDuelProtection(): a védelem vége (unix mp),
-       Game.getServerTime(): most. Kérés nincs, másodpercenként számol. Kattintásra semmi; húzható (3 px), a hely mentve.
-       Ha az Eredmény-segítő jelzője (smcz-eredmenysegito-ko) vagy a Kalandsegítő másik példánya (TESZT / éles) már fut,
-       ez nem jelenik meg (egy jelző az oldalon). */
-    const KS_KO_POS = "smcz-kalandsegito-ko";
-    function ksKoJelzo() {
-        const J = () => (typeof unsafeWindow !== "undefined" ? unsafeWindow : window);
-        const JEL = "kalandsegito" + (EPITES ? "-" + EPITES : "");
-        const G0 = J();
-        if (G0.__smczKoJelzo && G0.__smczKoJelzo !== JEL) return;
-        G0.__smczKoJelzo = JEL;
-        const ID_KO = "smcz-ks-ko" + (EPITES ? "-teszt" : "");
-        if (document.getElementById(ID_KO)) return;
-        const KO_OKOL = '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" style="display:block;pointer-events:none"><path d="M6 10h10a3 3 0 0 1 0 6h-2l-1 4H8l-1-4H6a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Z" fill="#f0dfbf"/><path d="M7 10V7a1.5 1.5 0 0 1 3 0v3M10 10V6a1.5 1.5 0 0 1 3 0v4M13 10V7a1.5 1.5 0 0 1 3 0v3" fill="#f0dfbf" stroke="#4a2c14" stroke-width=".8"/><path d="M18 4l2-2M19 7h3M16 2V0" stroke="#f1c24a" stroke-width="1.4"/></svg>';
-        const KO_PAJZS = '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" style="display:block;pointer-events:none"><path d="M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5Z" fill="#f0dfbf"/><path d="M8 12l3 3 5-6" fill="none" stroke="#2d4a16" stroke-width="2"/></svg>';
-        const koSzam = f => { try { const v = Number(f()); return v > 0 ? v : 0; } catch (e) { return 0; } };
-        const koMost = () => { try { const G = J(); const v = Number(G.Game && G.Game.getServerTime && G.Game.getServerTime()); if (v > 0) return v; } catch (e) { /* tartalek */ } return Date.now() / 1000; };
-        /* a szerver órája: unix mp + Game.serverUTCOffset (perc); ha nem a mai napra esik, a dátum is elé kerül (Eredmény-segítő t4) */
-        const koOra = t => {
-            const G = J();
-            const off = Number(G.Game && G.Game.serverUTCOffset);
-            const van = isFinite(off);
-            const resz = ms => { const d = new Date(ms + (van ? off * 60000 : 0)); return van ? [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()] : [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]; };
-            const k = x => String(x).padStart(2, "0");
-            const g = resz(t * 1000), m = resz(koMost() * 1000);
-            const ora = k(g[3]) + ":" + k(g[4]) + ":" + k(g[5]);
-            return g[0] === m[0] && g[1] === m[1] && g[2] === m[2] ? ora : k(g[1]) + "." + k(g[2]) + ". " + ora;
-        };
-        const koHatra = mp => { mp = Math.max(0, Math.ceil(mp)); return [Math.floor(mp / 3600), Math.floor(mp % 3600 / 60), mp % 60].map(x => String(x).padStart(2, "0")).join(":"); };
-        const koAllapot = () => {
-            const C = J().Character;
-            const ko = koSzam(() => C.getMandatoryDuelProtection());
-            const vd = koSzam(() => C.getDuelProtection());
-            const most = koMost();
-            if (!(vd > most) && !(ko > most)) return null;
-            if (ko > most) return { tipus: "barna", ig: ko, ko, vd: Math.max(vd, ko), most };
-            return { tipus: "zold", ig: vd, ko, vd, most };
-        };
-        const MERET = 59;
-        const d = document.createElement("div");
-        d.id = ID_KO;
-        d.setAttribute("role", "status");
-        d.style.cssText = ["position:fixed", "z-index:2147483000", "width:59px", "height:59px", "box-sizing:border-box", "border-radius:50%",
-            "display:none", "align-items:center", "justify-content:center", "cursor:move", "user-select:none", "touch-action:none",
-            "box-shadow:0 2px 5px rgba(0,0,0,.6),inset 0 0 0 3px rgba(0,0,0,.35)"].join(";");
-        d.innerHTML = '<span data-kep style="position:absolute;top:7px;left:0;right:0;display:flex;justify-content:center"></span>' +
-            '<span data-ido style="position:absolute;bottom:6px;left:0;right:0;text-align:center;font:bold 11px Arial,sans-serif;color:#fff;text-shadow:0 1px 2px #000"></span>';
-        const bub = document.createElement("div");
-        bub.style.cssText = ["position:fixed", "z-index:2147483002", "display:none", "background:#f6ebcf", "color:#2b1d10", "border:1px solid #8a6236",
-            "border-radius:4px", "padding:6px 8px", "font:12px/1.45 Arial,sans-serif", "width:210px", "box-shadow:0 2px 6px rgba(0,0,0,.5)", "pointer-events:none"].join(";");
-        document.body.appendChild(d);
-        document.body.appendChild(bub);
-        const korlat = (left, top) => ({
-            left: Math.max(0, Math.min(Number(left) || 0, Math.max(0, (window.innerWidth || 0) - MERET))),
-            top: Math.max(0, Math.min(Number(top) || 0, Math.max(0, (window.innerHeight || 0) - MERET)))
-        });
-        let p = null;
-        try { const sv = JSON.parse(GM_getValue(KS_KO_POS, "null")); if (sv && typeof sv.left === "number" && typeof sv.top === "number") p = sv; } catch (e) { /* alap */ }
-        const alapHely = () => {
-            /* első alkalommal a játék értesítési sávja mellé (balra tőle); ha nincs ilyen elem, jobb felül */
-            try {
-                const n = document.querySelector(".game_notification_area");
-                const r = n && n.getBoundingClientRect();
-                if (r && r.width + r.height > 0) return { left: r.left - MERET - 6, top: r.top };
-            } catch (e) { /* tartalek */ }
-            return { left: (window.innerWidth || 800) - MERET - 260, top: 110 };
-        };
-        const hely = q => { const k = korlat(q.left, q.top); d.style.left = k.left + "px"; d.style.top = k.top + "px"; };
-        let helyKesz = false, utolso = "";
-        const rajz = () => {
-            const a = koAllapot();
-            /* az Eredmény-segítő saját jelzője mellett ez nem látszik (egy jelző az oldalon) */
-            const masik = document.getElementById("smcz-eredmenysegito-ko");
-            if (!a || (masik && masik.style.display !== "none")) { d.style.display = "none"; bub.style.display = "none"; utolso = ""; return; }
-            if (!helyKesz) { hely(p || alapHely()); helyKesz = true; }
-            d.style.display = "flex";
-            const kulcs = a.tipus + ":" + a.ko + ":" + a.vd;
-            if (kulcs !== utolso) {
-                utolso = kulcs;
-                const barna = a.tipus === "barna";
-                d.style.background = barna ? "radial-gradient(circle at 40% 35%,#8a5a32,#4a2c14)" : "radial-gradient(circle at 40% 35%,#5f8f3a,#2d4a16)";
-                d.style.border = "2px solid " + (barna ? "#c9a46a" : "#c9d99a");
-                d.querySelector("[data-kep]").innerHTML = barna ? KO_OKOL : KO_PAJZS;
-                d.setAttribute("aria-label", barna ? "Kiütve" : "Párbajvédelem");
-                bub.innerHTML = (barna
-                    ? "<b>Kiütve</b>Újra párbajozhatsz: " + koOra(a.ko) + "<br>Párbajvédelem eddig: " + koOra(a.vd)
-                    : "<b>Párbajvédelem</b>Párbajozhatsz (de ha te támadsz, a védelmed megszűnik).<br>Párbajvédelem eddig: " + koOra(a.vd)) +
-                    '<div style="margin-top:4px;font-size:10px;color:rgba(43,33,25,.6)">Szerveridő szerint.</div>' +
-                    '<div style="margin-top:2px;text-align:right;font:11px Arial,sans-serif;color:rgba(43,33,25,.45)">Crafted with <span style="color:#d7473f">♥</span> by smcZ</div>';
-                bub.querySelector("b").style.display = "block";
-            }
-            d.querySelector("[data-ido]").textContent = koHatra(a.ig - a.most);
-        };
-        const bubHely = () => {
-            const r = d.getBoundingClientRect();
-            const w = 228, h = bub.offsetHeight || 90;
-            let left = r.left + r.width / 2 - w / 2, top = r.bottom + 6;
-            if (top + h > window.innerHeight) top = r.top - h - 6;
-            bub.style.left = Math.max(4, Math.min(left, window.innerWidth - w - 4)) + "px";
-            bub.style.top = Math.max(4, top) + "px";
-        };
-        let huz = false, mozgott = false, x0 = 0, y0 = 0, l0 = 0, t0 = 0, pid = null;
-        d.addEventListener("mouseenter", () => { if (huz) return; bub.style.display = "block"; bubHely(); });
-        d.addEventListener("mouseleave", () => { bub.style.display = "none"; });
-        d.addEventListener("pointerdown", e => {
-            if (e.button != null && e.button !== 0 && e.pointerType !== "touch") return;
-            huz = true; mozgott = false; x0 = e.clientX; y0 = e.clientY; pid = e.pointerId;
-            l0 = parseInt(d.style.left) || 0; t0 = parseInt(d.style.top) || 0;
-            try { d.setPointerCapture(pid); } catch (x) { /* nem baj */ }
-            e.preventDefault(); e.stopPropagation();
-        });
-        d.addEventListener("pointermove", e => {
-            if (!huz) return;
-            const dx = e.clientX - x0, dy = e.clientY - y0;
-            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) mozgott = true;
-            if (!mozgott) return;
-            bub.style.display = "none";
-            hely({ left: l0 + dx, top: t0 + dy });
-            if (e.cancelable) e.preventDefault();
-        });
-        const vege = () => {
-            if (!huz) return;
-            huz = false;
-            try { if (pid != null) d.releasePointerCapture(pid); } catch (x) { /* nem baj */ }
-            pid = null;
-            if (mozgott) { p = { left: parseInt(d.style.left) || 0, top: parseInt(d.style.top) || 0 }; try { GM_setValue(KS_KO_POS, JSON.stringify(p)); } catch (e) { /* nem baj */ } }
-        };
-        d.addEventListener("pointerup", vege);
-        d.addEventListener("pointercancel", vege);
-        /* kattintásra semmi (MrA 2026-11-21): a kattintás nem jut el a játékhoz */
-        d.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); });
-        window.addEventListener("resize", () => { if (helyKesz) hely({ left: parseInt(d.style.left) || 0, top: parseInt(d.style.top) || 0 }); });
-        rajz();
-        setInterval(rajz, 1000);
-    }
-    /* a Character betöltése után indul (legfeljebb 60 mp várakozás) */
-    (function koVar(n) { try { const G = (typeof unsafeWindow !== "undefined" ? unsafeWindow : window); if (G.Character && typeof G.Character.getDuelProtection === "function" && document.body) { ksKoJelzo(); return; } } catch (e) { /* tovabb */ } if (n < 120) setTimeout(() => koVar(n + 1), 500); })(0);
+    /* t89d (MrA 2026-12-14 11:52): az Eseménytárgy-jelző és a KO-jelző kikerült, a Mindent bele! szkriptben él tovább. */
 })();
