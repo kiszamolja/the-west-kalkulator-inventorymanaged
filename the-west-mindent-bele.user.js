@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.0
+// @version      1.0.1
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -20,7 +20,7 @@
 (function () {
     "use strict";
 const W = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
-const CS_VERZIO = "1.0.0";
+const CS_VERZIO = "1.0.1";
 const CS_EPITES = "";
 const CS_TESZT = !!CS_EPITES;
 const CS_PREFIX = "smcz-csomag" + (CS_TESZT ? "-teszt" : "");
@@ -30,13 +30,15 @@ const CS_FRISS_URL = "https://kiszamolja.github.io/the-west-kalkulator-inventory
 const CS_FRISS_NAP = CS_PREFIX + "-frissites-nap";
 /* MINDENT BELE VALTOZASOK KEZDETE */
 const CS_VALTOZASOK = [
-    "Első kiadás: az összes játékon belüli kiegészítőnk egy szkriptben, modulonként kapcsolható."
+    "Cset színezés: új Félkövér kapcsoló, a Kikapcsolva gomb a Mód felirat mellé került.",
+    "Eseményjelző: december 1. és 24. között jelzi, ha a mai adventi ajtó még zárva van, kattintásra megnyílik a naptár.",
+    "Új kapcsoló: Kaland nyomkövető zárva indul (betöltéskor és MPI után is összecsukva marad)."
 ];
 /* MINDENT BELE VALTOZASOK VEGE */
 const csEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 function csOlvas(k, alap) { try { const v = JSON.parse(GM_getValue(k, "null")); return v == null ? alap : v; } catch (e) { return alap; } }
 function csIr(k, v) { try { GM_setValue(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-const CS_ALAP = { esKap: false, es: false, esBoltJel: true, kotveny: false, xp: false, figy: false, figyHatar: 0, bandita: false, ko: false, bk: false, db: false, mozi: false, et: false, regen: false, munka9: false, ruha: false, fegyver: false, prof: false, cset: false, csetMest: false, kaland: false, kalk: false, toborzas: false, parbajErt: false, ingBonusz: false, regTele: true, kalandBub: false, advent: false, kpult: false, jutalomKi: false, tgVilag: false, tellKi: false, kalandLezar: false, qis: false };
+const CS_ALAP = { esKap: false, es: false, esBoltJel: true, kotveny: false, xp: false, figy: false, figyHatar: 0, bandita: false, ko: false, bk: false, db: false, mozi: false, et: false, regen: false, munka9: false, ruha: false, fegyver: false, prof: false, cset: false, csetMest: false, kaland: false, kalk: false, toborzas: false, parbajErt: false, ingBonusz: false, regTele: true, kalandBub: false, advent: false, kpult: false, jutalomKi: false, tgVilag: false, tellKi: false, kalandLezar: false, qtZar: false, qis: false };
 let csBeall = Object.assign({}, CS_ALAP);
 function csBeallKulcs() {
     try {
@@ -131,9 +133,10 @@ const CS_SOROK = [
     { k: "ruha", cim: "Munkaruha-választó", sz: "Gombok a munkaablakban a legtöbb munkapontot, tapasztalatot, terméket vagy szerencsét adó ruhához; villám az úthoz, zZ a hotelben és a kaszárnyában, kalapács az építésnél, életerő gomb, ruha-összehasonlító a jobb oldali menüsávban.", info: "Kikapcsolni az oldal újratöltésével lehet." },
     { k: "kaland", cim: "Kalandkereső a Kalandkönyvben", sz: "Keresőmező a lezárt kalandok fölött: a kalandsorokat a címre szűri, jobb oldalon minden illő kaland (azonosítóra is), kattintásra a játék kalandablaka." },
     { k: "kalandBub", cim: "Kaland buborék a kalandadónál", sz: "A kalandadó listájában a kaland ikonjára mutatva: a még nem teljesült feltételek és a jutalom." },
-    { k: "advent", cim: "Adventi naptár: a mai ajtó", sz: "December 1. és 25. között a mai, még ki nem nyitott ajtó sárga kerettel kiemelve." },
-    { k: "jutalomKi", cim: "Kalandjutalom ablak kihagyása", sz: "A kaland leadása után a „Sikeres kaland / Jutalom” ablak nem jelenik meg: a csomag megnyomja helyetted az OK-t. A jutalom ugyanúgy megjön." },
-    { k: "kalandLezar", cim: "Elfogad és lezár a kalandadónál", sz: "Ha egy kaland minden feltétele teljesült, a játék gombja mellett „Elfogad és lezár”: elfogadja és rögtön le is adja (ugyanaz a két kérés, mint kézzel). Választható jutalomnál nem jelenik meg." },
+    { k: "advent", cim: "Adventi naptár: a mai ajtó", sz: "December 1. és 24. között a jelző táblája szól, ha a mai ajtó még zárva van (napi egy kérés, csak olvas), és a naptárban a mai ajtó sárga kerettel kiemelve." },
+    { k: "jutalomKi", cim: "Kalandjutalom ablak kihagyása", sz: "A kaland leadása után a „Sikeres kaland / Jutalom” ablak nem jelenik meg. A jutalom ugyanúgy megjön." },
+    { k: "kalandLezar", cim: "Elfogad és lezár a kalandadónál", sz: "Teljesített kalandnál „Elfogad és lezár” gomb a kalandadónál, a kaland teljesítését jelző ablak nem jön elő. Választható jutalomnál nincs ilyen gomb." },
+    { k: "qtZar", cim: "Kaland nyomkövető zárva indul", sz: "Betöltéskor (és ha a játék újra létrehozza, pl. MPI után) a Kaland nyomkövető ablaka összecsukva marad; a menüsáv ikonjával nyitod ki, amikor kell." },
     { k: "munka9", cim: "9 × 15 mp munka egy kattintással", sz: "A munkaablakban egy gomb: 9 rövid (15 mp-es) munka a sorba, mintha kilencszer indítanád." },
     { k: "mozi", cim: "Mozi: videó kihagyása", sz: "A mozi ablakában Kihagyás gomb: 15 mp után a jutalomra ugrik, ugyanúgy, mint a videó végén.", info: "A 15 mp az InnoGames szabálya miatt van; ha nincs videó, a játék saját viselkedése marad." }
 ];
@@ -649,7 +652,8 @@ function csModulIndit() {
     if (csBe("kpult")) { try { kpModul().frissit(); } catch (e) { console.error("[" + CS_CIM + "] kereskedőpult", e); } }
     if (csBe("parbajErt") || csBe("ingBonusz")) { try { pfbModul().frissit(); } catch (e) { console.error("[" + CS_CIM + "] profil bónusz", e); } }
     CS_BOVITES.forEach(b => { if (csBe(b.k)) { try { b.modul().frissit(); } catch (e) { console.error("[" + CS_CIM + "] " + b.k, e); } } });
-    if (csBe("toborzas") || csBe("kalandBub") || csBe("advent") || csBe("jutalomKi") || csBe("tgVilag") || csBe("tellKi") || csBe("kalandLezar")) { try { exModul().frissit(); } catch (e) { console.error("[" + CS_CIM + "] kiegészítők", e); } }
+    if (csBe("advent")) { try { etModul().advent(); } catch (e) { console.error("[" + CS_CIM + "] advent", e); } }
+    if (csBe("toborzas") || csBe("kalandBub") || csBe("advent") || csBe("jutalomKi") || csBe("tgVilag") || csBe("tellKi") || csBe("kalandLezar") || csBe("qtZar")) { try { exModul().frissit(); } catch (e) { console.error("[" + CS_CIM + "] kiegészítők", e); } }
 }
 function csKapcsol(k) {
     const s = CS_SOROK.find(x => x.k === k);
@@ -675,7 +679,8 @@ function csKapcsol(k) {
         if (k === "kpult") kpModul().frissit();
         if (k === "qis") qisModul().frissit();
         if (k === "parbajErt" || k === "ingBonusz") pfbModul().frissit();
-        if (k === "toborzas" || k === "kalandBub" || k === "advent" || k === "jutalomKi" || k === "tgVilag" || k === "tellKi" || k === "kalandLezar") exModul().frissit();
+        if (k === "advent") etModul().advent();
+        if (k === "toborzas" || k === "kalandBub" || k === "advent" || k === "jutalomKi" || k === "tgVilag" || k === "tellKi" || k === "kalandLezar" || k === "qtZar") exModul().frissit();
         CS_BOVITES.forEach(b => { if (k === b.k) b.modul().frissit(); });
     } catch (e) { console.error("[" + CS_CIM + "] kapcsoló", e); }
     csRajzol();
@@ -4578,6 +4583,67 @@ function modulEsemeny(K) {
             szur(); setTimeout(szur, 400);
         } catch (e) {  }
     }
+    let advMutat = false, advKotve = false, advKert = "";
+    function advMa() {
+        let d;
+        try { d = new Date(1000 * J().Game.getServerTime()); } catch (e) { d = new Date(); }
+        if (!(d.getTime() > 0)) d = new Date();
+        return { ho: d.getMonth() + 1, nap: d.getDate(), kulcs: d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate() };
+    }
+    const advIdoszak = m => m.ho === 12 && m.nap >= 1 && m.nap <= 24;
+    function advTarKulcs() { try { return K.PREFIX + "-advent:" + String(location.host).toLowerCase() + ":" + Number(J().Character.playerId); } catch (e) { return null; } }
+    function advBeir(nyitva) {
+        const m = advMa(), k = advTarKulcs();
+        if (k) K.ir(k, { nap: m.kulcs, nyitva: !!nyitva });
+        const uj = advIdoszak(m) && !nyitva;
+        if (uj !== advMutat) { advMutat = uj; rajzol(); }
+    }
+    function advValasz(v) {
+        if (!v || v.error || typeof v !== "object" || v.doors == null) return false;
+        const m = advMa();
+        const nap = Number(v.day) || m.nap;
+        if (Number(v.month) && Number(v.month) !== m.ho) return false;
+        if (nap !== m.nap) return false;
+        advBeir(((Number(v.doors) >>> nap) & 1) === 1);
+        return true;
+    }
+    function advFigyelo() {
+        if (advKotve) return;
+        const G = J(), jq = G.jQuery || G.$;
+        if (!jq) return;
+        advKotve = true;
+        try {
+            jq(document).ajaxComplete((ev, xhr, o) => {
+                try {
+                    const u = String((o && o.url) || "") + "&" + String((o && o.data) || "");
+                    if (!/window=advent\b/.test(u) || !K.be("advent")) return;
+                    let v = null;
+                    try { v = JSON.parse(xhr && xhr.responseText); } catch (e) { v = null; }
+                    if (advValasz(v)) return;
+                    if (v && v.error === false && !/mode=index\b/.test(u)) advBeir(true);
+                } catch (e) {  }
+            });
+        } catch (e) { advKotve = false; }
+    }
+    function advFrissit() {
+        const m = advMa();
+        if (!K.be("advent") || !advIdoszak(m) || masNyert) { if (advMutat) { advMutat = false; rajzol(); } return; }
+        advFigyelo();
+        const k = advTarKulcs(), t = k ? K.olvas(k, null) : null;
+        if (t && t.nap === m.kulcs) { const uj = !t.nyitva; if (uj !== advMutat) { advMutat = uj; rajzol(); } return; }
+        if (advKert === m.kulcs) return;
+        advKert = m.kulcs;
+        try {
+            J().Ajax.remoteCallMode("advent", "index", {}, v => { if (!advValasz(v)) advKert = ""; });
+        } catch (e) { advKert = ""; }
+    }
+    function advNyit() {
+        try { const A = J().AdventCalendarWindow; if (A && typeof A.open === "function") A.open(); } catch (e) {  }
+    }
+    function advBub() {
+        const m = advMa();
+        return "<b>Adventi naptár</b><br>A mai (" + m.nap + ".) ajtó még zárva van. Kattints a naptár megnyitásához.";
+    }
     const STILUS = `:host{all:initial}
 .sz{font:400 17.3333px Arial,Verdana,sans-serif;color:rgb(248,197,124);text-shadow:1px 1px 1px #000;white-space:nowrap}
 .most{color:#9be35a;text-shadow:1px 1px 1px #000,0 0 6px #5fbf2a;animation:p 1.6s ease-in-out infinite}
@@ -4620,12 +4686,20 @@ function modulEsemeny(K) {
             h.addEventListener("pointerup", elenged);
             h.addEventListener("pointercancel", elenged);
             h.addEventListener("contextmenu", e => { if (hosszu || nyom) e.preventDefault(); });
-            h.addEventListener("click", e => { e.stopPropagation(); if (hosszu) { hosszu = false; return; } felszereles(); });
+            h.addEventListener("click", e => {
+                e.stopPropagation();
+                if (hosszu) { hosszu = false; return; }
+                const ut = typeof e.composedPath === "function" ? e.composedPath() : [];
+                if (advMutat && (ut.some(n => n && n.classList && n.classList.contains("adv")) || !utolso)) { advNyit(); return; }
+                felszereles();
+            });
         }
         const buy = document.getElementById("buy"), szaml = document.querySelector(".custom_unit_counter");
-        if (!a || (!a.ido.length && !a.azonnal.length) || !buy) { h.style.display = "none"; return; }
-        const elemek = a.ido.slice(0, TAB_MAX).map(x => `<span class="el${x.most ? " m" : ""}"><img src="${esc(x.kep)}" alt=""><span class="sz${x.most ? " most" : ""}">${x.most ? "MOST" : rovidHatra(x.mikor - a.most)}</span></span>`).join("") +
-            (a.azonnal.length ? `<span class="el m az"><img src="${esc(a.azonnal[0].kep)}" alt=""></span>` : "");
+        const vanT = !!(a && (a.ido.length || a.azonnal.length));
+        if ((!vanT && !advMutat) || !buy) { h.style.display = "none"; return; }
+        const elemek = (vanT ? a.ido.slice(0, TAB_MAX).map(x => `<span class="el${x.most ? " m" : ""}"><img src="${esc(x.kep)}" alt=""><span class="sz${x.most ? " most" : ""}">${x.most ? "MOST" : rovidHatra(x.mikor - a.most)}</span></span>`).join("") +
+            (a.azonnal.length ? `<span class="el m az"><img src="${esc(a.azonnal[0].kep)}" alt=""></span>` : "") : "") +
+            (advMutat ? `<span class="el adv"><i class="advik">${advMa().nap}</i>${vanT ? "" : '<span class="sz most">MA</span>'}</span>` : "");
         const rb = buy.getBoundingClientRect();
         const top = Math.round(szaml ? szaml.getBoundingClientRect().top : rb.bottom - 12);
         const rajz = W => {
@@ -4641,7 +4715,9 @@ function modulEsemeny(K) {
 .ert .sz{font-size:14px}
 .u{font-size:11px}
 .el img{width:18px;height:18px;box-sizing:border-box;border:1px solid #1a1008;border-radius:3px;object-fit:contain}
-.el.m img{border-color:#6fbf3a;box-shadow:0 0 5px 1px #8fe04f}</style>
+.el.m img{border-color:#6fbf3a;box-shadow:0 0 5px 1px #8fe04f}
+.advik{display:inline-block;width:18px;height:18px;box-sizing:border-box;border:1px solid #6fbf3a;border-radius:3px;background:linear-gradient(#f6ecd2,#f6ecd2) 1px 4px/14px 11px no-repeat,linear-gradient(#c8312b,#7e1712);box-shadow:0 0 5px 1px #8fe04f;font:bold 9px/11px Arial,sans-serif;color:#8a1a14;text-align:center;font-style:normal;padding-top:4px}
+.adv{cursor:pointer}</style>
 ${tablaKeret(W)}<div class="ert"><span class="tart">${elemek}</span></div>`;
         };
         rajz(TAB_MIN);
@@ -4649,7 +4725,7 @@ ${tablaKeret(W)}<div class="ert"><span class="tart">${elemek}</span></div>`;
         const W = Math.max(TAB_MIN, tw + 2 * TAB_VEG + 12);
         if (W !== TAB_MIN) rajz(W);
         helyIgazit();
-        bubKot(h, bubHTML(a));
+        bubKot(h, vanT ? bubHTML(a).replace("<span style='font-size:11px;color:#6a5030'>Kattintás:", (advMutat ? advBub() + "<br>" : "") + "<span style='font-size:11px;color:#6a5030'>Kattintás:") : "<div style='max-width:280px;line-height:16px'>" + advBub() + "<div style='margin-top:6px;text-align:right;font:11px Arial,sans-serif;color:rgba(43,33,25,.45)'>Crafted with <span style='color:#d7473f;font-size:13px;padding:0 2px'>\u2665</span> by smcZ</div></div>");
     }
     function helyIgazit() {
         try {
@@ -4669,7 +4745,7 @@ ${tablaKeret(W)}<div class="ert"><span class="tart">${elemek}</span></div>`;
     let idozito = null, kesleltet = null;
     function rajzol() {
         if (idozito) { clearTimeout(idozito); idozito = null; }
-        if (!K.be("et") || !enyem) { utolso = null; try { tablaRajz(null); } catch (e) {  } return; }
+        if (!K.be("et") || !enyem) { utolso = null; try { tablaRajz(null); } catch (e) {  } if (advMutat) advKot(); return; }
         try { emlekNez(); } catch (e) {  }
         let a = null;
         try { a = adat(); } catch (e) { a = null; }
@@ -4763,6 +4839,23 @@ ${tablaKeret(W)}<div class="ert"><span class="tart">${elemek}</span></div>`;
             return '<button type="button" class="cs-et-t' + (v.has(b) ? "" : " ki") + '" data-et-b="' + b + '" title="' + esc(n) + '" aria-pressed="' + (v.has(b) ? "true" : "false") + '">' + (o && o.image ? '<img src="' + esc(kep(o.image)) + '" alt="">' : esc(String(b))) + "</button>";
         }).join("") + "</span>";
     }
+    let advKotott = false;
+    function advKot() {
+        if (advKotott || indult) return;
+        advKotott = true;
+        window.addEventListener("resize", () => { if (advMutat) rajzol(); });
+        window.addEventListener("scroll", helyIgazit, { capture: true, passive: true });
+        K.figyel(helyIgazit, 5000);
+    }
+    function advent() {
+        let n = 0;
+        const varj = () => {
+            const G = J();
+            if (G.Ajax && G.Game && G.Character && (G.jQuery || G.$)) { advFrissit(); return; }
+            if (n++ < 120) setTimeout(varj, 500);
+        };
+        varj();
+    }
     function frissit() {
         if (!K.be("et")) { rajzol(); return; }
         if (indult) { rajzol(); return; }
@@ -4779,7 +4872,7 @@ ${tablaKeret(W)}<div class="ert"><span class="tart">${elemek}</span></div>`;
         if (masNyert) return { megj: "A Kalandsegítő Eseménytárgy-jelzője már fut, ezért a táblát az mutatja; az emlékeztető itt sem szól (egy jelző az oldalon)." };
         return null;
     }
-    return { frissit, allapot, emlekHTML, valaszt, get proba() { return { adat, emlekNez, varo2, enyem: () => enyem }; } };
+    return { frissit, allapot, emlekHTML, valaszt, advent, get proba() { return { adat, emlekNez, varo2, enyem: () => enyem, advMutat: () => advMutat }; } };
 }
 function modulMunkaruha(K) {
     const W = K.W;
@@ -12575,7 +12668,7 @@ function modulCset(K) {
     const W = K.W;
     const P = K.PREFIX + "-cset";
     const KULCS = P + "-beall";
-    const ALAP = { mod: "n", szinek: ["999"], ment: [null, null, null, null, null], hely: 0 };
+    const ALAP = { mod: "n", felk: false, szinek: ["999"], ment: [null, null, null, null, null], hely: 0 };
     const PARANCS = ["/topic", "/clear", "/logout", "/ignorelist", "/ignore", "/unignore", "/rights", "/color", "/me", "/help", "/?", "/join", "/items", "/w ", "/whisper"];
     const SMILEY = [[":)", "smile"], [":D", "grin"], [":(", "frown"], [";)", "smirk"], [":P", "tongue"], ["-.-", "nc"], ["^^", "happy"], ["o_O", "oo"],
         [":/", "sore"], ["=:)", "invader"], [">:(", "angry"], [":'(", "cry"], [":O", "ohmy"], [":X", "muted"], [":|", "silent"], [">.<", "palm"], ["x.x", "xx"],
@@ -12599,6 +12692,7 @@ function modulCset(K) {
         b.szinek = b.szinek.slice(0, 5);
         if (!Array.isArray(b.ment)) b.ment = ALAP.ment.slice();
         if (["n", "c", "f", "x"].indexOf(b.mod) < 0) b.mod = "n";
+        b.felk = b.felk === true;
         return b;
     }
     function ment(b) { K.ir(KULCS, b); }
@@ -12649,6 +12743,14 @@ function modulCset(K) {
         });
         return ki + (szokoz ? " " : "");
     }
+    function felkover(t, b, eredeti) {
+        if (!b.felk || !t || /\*/.test(eredeti)) return t;
+        if (!/^\/[0-9]{3}/.test(t)) {
+            if (b.szinek.length === 1 && b.szinek[0] === "999") t = "/999" + t;
+            else return t;
+        }
+        return "/111* " + t + " /111*";
+    }
     function atir(szoveg, b) {
         let s = String(szoveg == null ? "" : szoveg);
         if (!s.trim() || b.mod === "x") return s;
@@ -12661,13 +12763,13 @@ function modulCset(K) {
                 if (p < 0) return s;
                 elotag = s.slice(0, p + 1); s = s.slice(p + 1);
             } else if (sl.indexOf("/flip ") === 0) {
-                return szinez(fordit(s.slice(6)), b.szinek);
+                return felkover(szinez(fordit(s.slice(6)), b.szinek), b, s.slice(6));
             } else if (PARANCS.some(c => sl.indexOf(c) === 0)) return s;
         }
         if (b.mod === "c") s = s.toUpperCase();
         if (b.mod === "f") s = fordit(s);
         const kezd = (s.match(/^\s*/) || [""])[0];
-        return elotag + kezd + szinez(s.slice(kezd.length), b.szinek);
+        return elotag + kezd + felkover(szinez(s.slice(kezd.length), b.szinek), b, s.slice(kezd.length));
     }
     const GOMB_CSS = "." + P + "-van{position:relative}." + P + "-van .cbg{margin-right:28px}" +
         "." + P + "-gomb{position:absolute;right:1px;top:50%;margin-top:-12px;width:24px;height:24px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;" +
@@ -12691,14 +12793,11 @@ function modulCset(K) {
         const cdn = (W.Game && W.Game.cdnURL) || "https://westhu.innogamescdn.com";
         return SMILEY.map(s => '<span data-cs-be="' + esc(s[0]) + '" title="' + esc(s[0]) + '"><img src="' + cdn + "/images/chat/emoticons/" + s[1] + "." + (s[2] || "png") + '" alt=""></span>').join("") +
             EMOJI.map(e => '<span data-cs-be="' + esc(e) + '">' + e + "</span>").join("") +
-            '<span class="k" data-cs-be="[player][/player]" title="Játékos neve">[player]</span><span class="k" data-cs-be="[item=]" title="Tárgy">[item]</span><span class="k" data-cs-beall="1" title="A színezés beállításai" style="margin-left:auto">\u2699 beállítások</span>';
+            '<span class="k" data-cs-beall="1" title="A színezés beállításai" style="margin-left:auto">\u2699 beállítások</span>';
     }
     function beszur(inp, mit) {
         const s = inp.value, a = inp.selectionStart != null ? inp.selectionStart : s.length, v = inp.selectionEnd != null ? inp.selectionEnd : s.length;
-        let uj, poz;
-        if (mit === "[player][/player]") { uj = s.slice(0, a) + "[player]" + s.slice(a, v) + "[/player]" + s.slice(v); poz = a + 8 + (v - a); }
-        else if (mit === "[item=]") { uj = s.slice(0, a) + "[item=" + s.slice(a, v) + "]" + s.slice(v); poz = a + 6 + (v - a); }
-        else { const e = a > 0 && !/\s/.test(s[a - 1]) ? " " : ""; uj = s.slice(0, a) + e + mit + " " + s.slice(v); poz = a + e.length + mit.length + 1; }
+        const e = a > 0 && !/\s/.test(s[a - 1]) ? " " : "", uj = s.slice(0, a) + e + mit + " " + s.slice(v), poz = a + e.length + mit.length + 1;
         inp.value = uj;
         try { inp.focus(); inp.setSelectionRange(poz, poz); } catch (e) {  }
     }
@@ -12756,7 +12855,8 @@ function modulCset(K) {
 .cs-stop input{ width:40px; height:20px; border:1px solid #8f7a51; background:#fbf5e6; color:#2b1d10; text-align:center; font:12px Arial,sans-serif }
 .cs-mintak{ display:flex; flex-wrap:wrap; gap:3px }
 .cs-mintak button{ width:30px; height:15px; border:1px solid #2b1d10; cursor:pointer; padding:0 }
-.cs-elo{ min-height:24px; padding:5px 8px; border:1px solid #8f7a51; background:#f0e2c2; font:bold 13px Arial,sans-serif; word-break:break-word }
+.cs-elo{ min-height:24px; padding:5px 8px; border:1px solid #8f7a51; background:#f0e2c2; font:13px Arial,sans-serif; word-break:break-word }
+.cs-elo.felk{ font-weight:bold }
 .cs-kod{ margin:3px 0 8px; font:11px monospace; color:#66563b; word-break:break-all }
 .cs-hely.ures{ opacity:.55 }
 .cs-also{ display:flex; justify-content:space-between; align-items:center; gap:6px }
@@ -12780,14 +12880,15 @@ function modulCset(K) {
         const b = munka;
         const MOD = [["n", "Színes"], ["c", "NAGYBETŰ"], ["f", "Fejjel lefelé"], ["x", "Kikapcsolva"]];
         const kod = b.mod === "x" ? "(nem színez)" : atir("Szép napot mindenkinek!", b).replace(/⁠/g, "·");
-        return '<div class="cs-s"><span class="cs-lab">Mód</span><span class="pkatvalaszto">' + MOD.map(m => '<button type="button" class="pkat' + (b.mod === m[0] ? " aktiv" : "") + '" data-cs-mod="' + m[0] + '">' + m[1] + "</button>").join("") + "</span></div>" +
+        const MODG = m => '<button type="button" class="pkat' + (b.mod === m[0] ? " aktiv" : "") + '" data-cs-mod="' + m[0] + '">' + m[1] + "</button>";
+        return '<div class="cs-s"><div style="display:flex;align-items:center;gap:6px;width:100%"><span class="cs-lab" style="min-width:0">Mód</span><span class="pkatvalaszto">' + MODG(MOD[3]) + '</span></div><span class="pkatvalaszto">' + MOD.slice(0, 3).map(MODG).join("") + '<button type="button" class="pkat' + (b.felk ? " aktiv" : "") + '" data-cs-felk title="Félkövér betű (a színezéssel együtt)" style="font-weight:bold">Félkövér</button>' + "</span></div>" +
             '<div class="cs-s"><span class="cs-lab">Színek</span>' + b.szinek.map((c, i) => '<span class="cs-stop"><i style="background:' + hex(c) + '"></i><input data-cs-szin="' + i + '" value="' + esc(c) + '" maxlength="3" inputmode="numeric" aria-label="' + (i + 1) + '. szín (vörös, zöld, kék: 0-9)"></span>').join("") +
             '<button type="button" class="gomb" data-cs-plusz' + (b.szinek.length >= 5 ? " disabled" : "") + ">+</button>" +
             '<button type="button" class="gomb" data-cs-minusz' + (b.szinek.length <= 1 ? " disabled" : "") + ">−</button></div>" +
             '<div class="cs-s"><span class="cs-lab">Gyors színek</span><span class="cs-mintak">' + MINTA.map((m, i) => '<button type="button" data-cs-minta="' + i + '" title="' + m.join(" ") + '" style="background:' + (m.length === 1 ? hex(m[0]) : "linear-gradient(90deg," + m.map(hex).join(",") + ")") + '"></button>').join("") + "</span></div>" +
             '<div class="cs-s"><span class="cs-lab">Mentések</span><span class="pkatvalaszto">' + b.ment.map((m, i) => '<button type="button" class="pkat cs-hely' + (i === b.hely ? " aktiv" : "") + (m ? "" : " ures") + '" data-cs-hely="' + i + '" title="' + (m ? "Betöltés: " + esc(m.szinek.join(" ")) : "Üres hely") + '">' + (i + 1) + "</button>").join("") + "</span>" +
             '<button type="button" class="gomb" data-cs-mentes>Mentés ide</button></div>' +
-            '<div class="cs-lab" style="margin-bottom:3px">Előnézet</div><div class="cs-elo">' + minta(b.szinek, b.mod) + '</div><div class="cs-kod">' + esc(kod) + "</div>" +
+            '<div class="cs-lab" style="margin-bottom:3px">Előnézet</div><div class="cs-elo' + (b.felk && b.mod !== "x" ? " felk" : "") + '">' + minta(b.szinek, b.mod) + '</div><div class="cs-kod">' + esc(kod) + "</div>" +
             '<div class="cs-also"><button type="button" class="gomb" data-cs-alap>Alapértelmezett</button><span class="alairas">Crafted with <span class="sziv">♥</span> by smcZ</span><button type="button" class="gomb" data-cs-ok>OK</button></div>';
     }
     function rajz() {
@@ -12799,12 +12900,13 @@ function modulCset(K) {
     function kattint(t) {
         let x;
         if ((x = t.closest("[data-cs-mod]"))) munka.mod = x.getAttribute("data-cs-mod");
+        else if (t.closest("[data-cs-felk]")) munka.felk = !munka.felk;
         else if (t.closest("[data-cs-plusz]")) { if (munka.szinek.length < 5) munka.szinek.push(munka.szinek[munka.szinek.length - 1]); }
         else if (t.closest("[data-cs-minusz]")) { if (munka.szinek.length > 1) munka.szinek.pop(); }
         else if ((x = t.closest("[data-cs-minta]"))) munka.szinek = MINTA[Number(x.getAttribute("data-cs-minta"))].slice();
-        else if ((x = t.closest("[data-cs-hely]"))) { const i = Number(x.getAttribute("data-cs-hely")); munka.hely = i; const m = munka.ment[i]; if (m) { munka.szinek = m.szinek.slice(); munka.mod = m.mod; } }
-        else if (t.closest("[data-cs-mentes]")) munka.ment[munka.hely] = { szinek: munka.szinek.slice(), mod: munka.mod };
-        else if (t.closest("[data-cs-alap]")) { munka.mod = "n"; munka.szinek = ["999"]; }
+        else if ((x = t.closest("[data-cs-hely]"))) { const i = Number(x.getAttribute("data-cs-hely")); munka.hely = i; const m = munka.ment[i]; if (m) { munka.szinek = m.szinek.slice(); munka.mod = m.mod; munka.felk = m.felk === true; } }
+        else if (t.closest("[data-cs-mentes]")) munka.ment[munka.hely] = { szinek: munka.szinek.slice(), mod: munka.mod, felk: munka.felk };
+        else if (t.closest("[data-cs-alap]")) { munka.mod = "n"; munka.felk = false; munka.szinek = ["999"]; }
         else if (t.closest("[data-cs-ok]")) { ment(munka); jelFrissit(); ablak.valt(false); return; }
         else return;
         ment(munka); jelFrissit(); rajz();
@@ -19404,7 +19506,7 @@ function modulExtrak(K) {
         if (!K.be("advent")) return;
         let d;
         try { d = new Date(1000 * W.Game.getServerTime()); } catch (e) { d = new Date(); }
-        if (d.getMonth() !== 11 || d.getDate() > 25) return;
+        if (d.getMonth() !== 11 || d.getDate() > 24) return;
         const ajto = document.getElementById("advent_door_" + d.getDate());
         if (!ajto || ajto.classList.contains("opened")) return;
         adventCss();
@@ -19606,7 +19708,35 @@ function modulExtrak(K) {
         p.show = b;
         return true;
     }
+    let qtKesz = false;
+    const qtIkonLatszik = () => { const i = document.querySelector(".ui_menucontainer.questtracker"); return !!(i && i.offsetParent !== null && getComputedStyle(i).display !== "none"); };
+    function qtAblak() { const Q = W.QuestTrackerWindow; return Q && Q.window && Q.window.divMain ? (Q.window.divMain.jquery ? Q.window.divMain[0] : Q.window.divMain) : null; }
+    function qtBurok() {
+        const Q = W.QuestTrackerWindow;
+        if (!Q || typeof Q.init !== "function") return false;
+        burkol(Q, "init", function () {
+            if (!K.be("qtZar") || !qtKesz || !qtIkonLatszik()) return;
+            const d = qtAblak();
+            if (d) d.style.display = "none";
+        });
+        let qtVoltZarva = false;
+        burkol(Q, "show", function () {
+            if (!K.be("qtZar") || !qtKesz || !qtVoltZarva || qtIkonLatszik() || typeof Q.minimize !== "function") return;
+            const d = qtAblak();
+            if (d && d.offsetParent !== null && getComputedStyle(d).display !== "none") Q.minimize();
+        }, function () { qtVoltZarva = qtIkonLatszik(); });
+        if (!qtKesz) {
+            const d = qtAblak();
+            if (!d) return false;
+            qtKesz = true;
+            if (K.be("qtZar") && d.offsetParent !== null && getComputedStyle(d).display !== "none" && !qtIkonLatszik() && typeof Q.minimize === "function") {
+                try { Q.minimize(); } catch (e) { console.error("[" + K.NEV + "] nyomkövető", e); }
+            }
+        }
+        return true;
+    }
     function frissit() {
+        if (K.be("qtZar")) varj("qt", qtBurok);
         if (K.be("tellKi")) varj("tell", tellBurok);
         if (K.be("toborzas")) varj("tob", toborzasBurok);
         if (K.be("kalandBub")) varj("kal", kalandBurok);
