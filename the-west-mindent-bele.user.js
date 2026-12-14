@@ -19721,10 +19721,10 @@ function modulExtrak(K) {
         });
         let qtVoltZarva = false;
         burkol(Q, "show", function () {
-            if (!K.be("qtZar") || !qtKesz || !qtVoltZarva || qtIkonLatszik() || typeof Q.minimize !== "function") return;
+            if (!K.be("qtZar") || !qtKesz || !qtVoltZarva) return;
             const d = qtAblak();
-            if (d && d.offsetParent !== null && getComputedStyle(d).display !== "none") Q.minimize();
-        }, function () { qtVoltZarva = qtIkonLatszik(); });
+            if (d) d.style.display = "none";
+        }, function () { const d = qtAblak(); qtVoltZarva = qtIkonLatszik() && !!d && (d.offsetParent === null || getComputedStyle(d).display === "none"); });
         if (!qtKesz) {
             const d = qtAblak();
             if (!d) return false;
