@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.2
+// @version      1.0.3
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -18,11 +18,9 @@
 // ==/UserScript==
 /* MINDENT BELE VALTOZASOK KEZDETE */
 const CS_VALTOZASOK = [
-    "Új modul: Gyártóablak. Mind a négy mesterség receptjei egy ablakban, kereséssel és szűrőkkel; gyártás, tanulás és a várakozási idő visszaszámlálása.",
-    "Új kapcsoló: TW-Calc és wiki gomb a kalandablakban, a kaland neve mellett.",
-    "Cset színezés: szobatípusonként külön beállítás (Város, Kocsma, Szövetség, Suttogás, Erődharc), lila gyors szín, jobban látszik a bekapcsolt gomb.",
-    "Cset színezés és Telegram-kivételek: mostantól karakterenként és világonként külön mentődnek. A cset színezését ezért egyszer újra be kell állítani.",
-    "Új kapcsoló: Kalandban kért ruha keresése. A „Vedd fel ezt” feltétel elején táska ikon, ha a tárgy nálad van (kattintásra a felszerelés megnyílik, és csak azt az egy tárgyat mutatja), bolt ikon, ha városi boltban kapható.",
-    "Felszerelés kezelő: a mentett szettet a nevére kattintva is felveheted."
+    "Munkaruha-választó: az utazó vásár építési ablakában is megjelenik a ruhagomb, az „Építkezés” gomb mellett, és felveszi a legjobb építkezős ruhát.",
+    "Munkaruha-választó: munkapont-esemény idején (például +200%) a munkaablak jól számol, már nem írja ki tévesen, hogy a munka nem elérhető, és a ruhát is ehhez választja.",
+    "Térkép: munkapont-esemény idején a munka buborékában a „Munkapont” sor a valódi, eseménnyel együtt számolt értéket mutatja (ha a Munkaruha-választó be van kapcsolva). A lakat ikont a játék rajzolja, ezért az esemény alatt is lakatos maradhat, de a munka ettől még elvégezhető.",
+    "Fegyverbe!: a Most fül listái alatt a „+N további” feliratra kattintva lenyílik a teljes lista, a „kevesebb” visszacsukja."
 ];
 /* MINDENT BELE VALTOZASOK VEGE */
