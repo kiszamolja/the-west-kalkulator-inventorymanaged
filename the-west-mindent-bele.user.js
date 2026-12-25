@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.3
+// @version      1.0.4
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -58,7 +58,7 @@ function csHallgat(cel, tipus, fn, opt) {
     try { cel.addEventListener(tipus, v, opt); } catch (e) { csBelsoHiba("figyelő-felvétel " + tipus, e); }
     return () => { try { cel.removeEventListener(tipus, v, opt); } catch (e) {  } };
 }
-const CS_VERZIO = "1.0.3";
+const CS_VERZIO = "1.0.4";
 const CS_EPITES = "";
 const CS_TESZT = !!CS_EPITES;
 const CS_PREFIX = "smcz-csomag" + (CS_TESZT ? "-teszt" : "");
@@ -70,15 +70,13 @@ const CS_FRISS_META_URL = "https://kiszamolja.github.io/the-west-kalkulator-inve
 const CS_FRISS_META = CS_PREFIX + "-frissites-meta";
 const CS_FRISS_TARTALEK = CS_PREFIX + "-frissites-tartalek-nap";
 const CS_VALTOZASOK = [
-    "Munkaruha-választó: az utazó vásár építési ablakában is megjelenik a ruhagomb, az „Építkezés” gomb mellett, és felveszi a legjobb építkezős ruhát.",
-    "Munkaruha-választó: munkapont-esemény idején (például +200%) a munkaablak jól számol, már nem írja ki tévesen, hogy a munka nem elérhető, és a ruhát is ehhez választja.",
-    "Térkép: munkapont-esemény idején a munka buborékában a „Munkapont” sor a valódi, eseménnyel együtt számolt értéket mutatja (ha a Munkaruha-választó be van kapcsolva). A lakat ikont a játék rajzolja, ezért az esemény alatt is lakatos maradhat, de a munka ettől még elvégezhető.",
-    "Fegyverbe!: a Most fül listái alatt a „+N további” feliratra kattintva lenyílik a teljes lista, a „kevesebb” visszacsukja."
+    "Új kapcsoló: Gyorsasági szett gomb (a Munkaruha-választó alatt). A portré melletti oszlopban egy gomb felveszi a kiválasztott mentett szettet, újra megnyomva visszaadja a korábbi ruhádat.",
+    "Bandita-javítás: a visszaszámláló a valódi időt mutatja, már nem ugrik vissza 20 másodpercet, és a bandita akkor nyílik meg, amikor kiírja."
 ];
 const csEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 function csOlvas(k, alap) { try { const v = JSON.parse(GM_getValue(k, "null")); return v == null ? alap : v; } catch (e) { return alap; } }
 function csIr(k, v) { try { GM_setValue(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-const CS_ALAP = { esKap: false, es: false, esBoltJel: true, kotveny: false, xp: false, figy: false, figyHatar: 0, bandita: false, ko: false, bk: false, db: false, mozi: false, et: false, regen: false, munka9: false, ruha: false, fegyver: false, prof: false, cset: false, csetMest: false, kaland: false, kalk: false, toborzas: false, parbajErt: false, ingBonusz: false, regTele: true, kalandBub: false, advent: false, kpult: false, jutalomKi: false, tgVilag: false, tellKi: false, kalandLezar: false, qLink: false, qRuha: false, qtZar: false, qis: false };
+const CS_ALAP = { esKap: false, es: false, esBoltJel: true, kotveny: false, xp: false, figy: false, figyHatar: 0, bandita: false, ko: false, bk: false, db: false, mozi: false, et: false, regen: false, munka9: false, ruha: false, fegyver: false, prof: false, cset: false, csetMest: false, kaland: false, kalk: false, toborzas: false, parbajErt: false, ingBonusz: false, regTele: true, kalandBub: false, advent: false, kpult: false, jutalomKi: false, tgVilag: false, tellKi: false, kalandLezar: false, qLink: false, qRuha: false, qtZar: false, qis: false, gyors: false, gyorsSzett: 0 };
 let csBeall = Object.assign({}, CS_ALAP);
 function csBeallKulcs() {
     try {
@@ -232,6 +230,7 @@ const CS_SOROK = [
     { k: "regen", cim: "Regeneráció a buborékban", sz: "Az életerő és az energia sávjára mutatva: következő pont, mikor lesz tele, mennyi hiányzik." },
     { k: "regTele", szulo: "regen", cim: "Visszaszámlálás a sávon", sz: "A sáv szövege 5 mp-enként 2 mp-re „tele: 2ó 31p” lesz: ennyi idő múlva tele. Ha tele, nem vált." },
     { k: "ruha", cim: "Munkaruha-választó", sz: "Gombok a munkaablakban a legtöbb munkapontot, tapasztalatot, terméket vagy szerencsét adó ruhához; villám az úthoz, zZ a hotelben és a kaszárnyában, kalapács az építésnél, életerő gomb, ruha-összehasonlító a jobb oldali menüsávban.", info: "Kikapcsolni az oldal újratöltésével lehet." },
+    { k: "gyors", szulo: "ruha", cim: "Gyorsasági szett gomb", sz: "Gomb a portré melletti oszlopban: felveszi a kiválasztott mentett szettet, újra megnyomva visszaadja a korábbi ruhádat (ezt kijelentkezés után is megjegyzi). Tipp: ha a gyors ruhádat egyszer elmented a Felszerelés-kezelőben, a munkaablak villámja is gyorsabban vált.", info: "A szettlista a Felszerelés-kezelőé, csak ehhez a világhoz mentve; betöltése 1 kérés.", szett: "gyorsSzett" },
     { k: "kaland", cim: "Kalandkereső a Kalandkönyvben", sz: "Keresőmező a lezárt kalandok fölött: a kalandsorokat a címre szűri, jobb oldalon minden illő kaland (azonosítóra is), kattintásra a játék kalandablaka." },
     { k: "kalandBub", cim: "Kaland buborék a kalandadónál", sz: "A kalandadó listájában a kaland ikonjára mutatva: a még nem teljesült feltételek és a jutalom." },
     { k: "advent", cim: "Adventi naptár: a mai ajtó", sz: "December 1. és 24. között a jelző táblája szól, ha a mai ajtó még zárva van (napi egy kérés, csak olvas), és a naptárban a mai ajtó sárga kerettel kiemelve." },
@@ -275,6 +274,7 @@ const CS_CSS = `
 .cs-et-t img{ width:100%; height:100%; object-fit:contain; display:block }
 .cs-et-t.ki{ opacity:.4 }
 .cs-hatar{ width:90px; height:22px; margin:0 3px; padding:0 5px; border:1px solid #8f7a51; background:#fbf5e6; color:#2b1d10; font:12px Arial,sans-serif; text-align:right }
+.cs-szett{ max-width:220px; height:22px; margin:0 3px; padding:0 3px; border:1px solid #8f7a51; background:#fbf5e6; color:#2b1d10; font:12px Arial,sans-serif }
 .kapcs{ appearance:none; flex:0 0 34px; width:34px; height:18px; border-radius:9px; background:#b9a882; border:1px solid #6b5230; position:relative; margin-top:1px; cursor:pointer; padding:0 }
 .kapcs::after{ content:""; position:absolute; top:1px; left:1px; width:14px; height:14px; border-radius:50%; background:#fbf5e6; border:1px solid #6b5230; transition:left .12s }
 .kapcs[aria-checked="true"]{ background:#7fb35a }
@@ -593,6 +593,7 @@ function csSorHTML(s) {
         (s.info ? '<span class="cs-info">' + csEsc(s.info) + "</span>" : "") +
         (keszul ? '<span class="cs-keszul">Készül, a következő TESZT-körökben kapcsolható.</span>' : "") +
         (be && s.hatar ? '<span class="cs-mezo">Határ: <input class="cs-hatar" data-hatar="' + s.hatar + '" type="text" inputmode="numeric" autocomplete="off" value="' + csEsc(csBeall[s.hatar]) + '" aria-label="Határösszeg dollárban"> $ fölötti készpénznél szól (0: bármennyinél).</span>' : "") +
+        (be && s.szett ? keModul().szettHTML(s.szett) : "") +
         (be && s.extra && s.k === "et" ? '<span class="cs-mezo">Emlékeztető ezekre (kattintással ki-be):</span>' + etModul().emlekHTML() : "") +
         (be ? csAllapotHTML(csModulAllapot(s.k)) : "") + "</div>" +
         (s.nyit ? '<button type="button" class="gomb cs-nyit" data-nyit="' + s.k + '"' + (be ? "" : " disabled") + ">Megnyitás ▸</button>" : "") +
@@ -680,13 +681,22 @@ function csEpit() {
         }
         const k = t.closest(".kapcs");
         if (k && !k.disabled) { csKapcsol(k.getAttribute("data-k")); return; }
-        if (t.closest(".cs-hatar")) return;
+        if (t.closest(".cs-hatar") || t.closest(".cs-szett")) return;
         const etb = t.closest("[data-et-b]");
         if (etb) { etModul().valaszt(Number(etb.getAttribute("data-et-b"))); return; }
         const ny = t.closest("[data-nyit]");
         if (ny && !ny.disabled) { csModulNyit(ny.getAttribute("data-nyit")); }
     }, "mag:click"));
     csCloseAll();
+    csGyoker.addEventListener("change", csVedett(e => {
+        const i = e.target;
+        if (!i || !i.getAttribute || !i.getAttribute("data-szett")) return;
+        const kk = i.getAttribute("data-szett");
+        const n = Math.floor(Number(i.value));
+        csBeall[kk] = isFinite(n) && n > 0 ? n : 0;
+        csMent();
+        try { keModul().frissit(); } catch (x) { csBelsoHiba("mag:szett", x); }
+    }, "mag:change"));
     csGyoker.addEventListener("input", csVedett(e => {
         const i = e.target;
         if (!i || !i.getAttribute || !i.getAttribute("data-hatar")) return;
@@ -752,7 +762,7 @@ function csModulIndit() {
     if (csBe("figy") || csBe("bandita")) { try { pbModul().frissit(); } catch (e) { console.log("[" + CS_CIM + "] párbaj", e); } }
     if (csBe("ko")) { try { koModul().frissit(); } catch (e) { console.log("[" + CS_CIM + "] KO jelző", e); } }
     if (csBe("bk")) { try { bkModul().frissit(); } catch (e) { console.log("[" + CS_CIM + "] Boltkereső", e); } }
-    if (csBe("db") || csBe("mozi") || csBe("regen") || csBe("munka9") || csBe("ruha")) { try { keModul().frissit(); } catch (e) { console.log("[" + CS_CIM + "] kényelem", e); } }
+    if (csBe("db") || csBe("mozi") || csBe("regen") || csBe("munka9") || csBe("ruha") || csBe("gyors")) { try { keModul().frissit(); } catch (e) { console.log("[" + CS_CIM + "] kényelem", e); } }
     if (csBe("et")) { try { etModul().frissit(); } catch (e) { console.log("[" + CS_CIM + "] eseménytárgy", e); } }
     if (csBe("ruha")) { try { mrModul().frissit(); } catch (e) { console.log("[" + CS_CIM + "] munkaruha", e); } }
     if (csBe("fegyver")) { try { fbModul().frissit(); } catch (e) { console.log("[" + CS_CIM + "] fegyverbe", e); } }
@@ -781,7 +791,7 @@ function csKapcsol(k) {
         if (k === "figy" || k === "bandita") pbModul().frissit();
         if (k === "ko") koModul().frissit();
         if (k === "bk") bkModul().frissit();
-        if (k === "db" || k === "mozi" || k === "regen" || k === "regTele" || k === "munka9" || k === "ruha") keModul().frissit();
+        if (k === "db" || k === "mozi" || k === "regen" || k === "regTele" || k === "munka9" || k === "ruha" || k === "gyors") keModul().frissit();
         if (k === "et") etModul().frissit();
         if (k === "ruha") mrModul().frissit();
         if (k === "fegyver") fbModul().frissit();
@@ -3639,7 +3649,7 @@ function modulParbaj(K) {
             try {
                 if (typeof fn === "function" && banditaOra(fn)) {
                     if (typeof t.add2Queue === "function") {
-                        const belso = Object.prototype.hasOwnProperty.call(t, "add2Queue");
+                        const belso = (() => { try { return /-\s*20\b/.test(Function.prototype.toString.call(t.add2Queue)); } catch (e) { return false; } })();
                         const add = t.add2Queue;
                         const sajat = function (id, ido) {
                             const kulso = this && this.add2Queue !== sajat;
@@ -4656,9 +4666,13 @@ function modulKenyelem(K) {
     function esemenyPontSzorzo() {
         let sz = 1;
         try {
-            document.querySelectorAll("#buffbars .buff_div_event img").forEach(img => {
-                const m = String(img.getAttribute("title") || "").match(/\+\s*(\d+(?:[.,]\d+)?)\s*%\s*munkapont/i);
-                if (m) sz += parseFloat(m[1].replace(",", ".")) / 100;
+            document.querySelectorAll("#buffbars .buff_div_event").forEach(doboz => {
+                for (const el of [doboz, ...doboz.querySelectorAll("*")]) {
+                    const p = el._mpopup && el._mpopup.text;
+                    const szov = String(el.getAttribute("title") || "") + " " + (typeof p === "string" ? p : (p && p.content != null ? String(p.content) : ""));
+                    const m = szov.replace(/<[^>]*>/g, " ").match(/\+\s*(\d+(?:[.,]\d+)?)\s*%\s*munkapont/i);
+                    if (m) { sz += parseFloat(m[1].replace(",", ".")) / 100; break; }
+                }
             });
         } catch (e) { sz = 1; }
         return sz > 0 ? sz : 1;
@@ -4737,6 +4751,179 @@ function modulKenyelem(K) {
     }
     let igKesz = false;
     function igenyelBe() { if (igKesz) return; igKesz = true; document.addEventListener("mouseover", csVedett(e => { try { igenyelHover(e); } catch (x) {  } }, "kenyelem:mouseover"), true); }
+    const GY_HELYEK = ["head", "body", "foot", "left_arm", "right_arm", "animal", "neck", "yield", "pants", "belt"];
+    const GY_SOR = -300;
+    const gySvg = d => 'url("data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">' + d + "</svg>") + '")';
+    const GY_IKON_GYORS = gySvg('<path fill="#f0c86e" d="M9.5 1 3 9h4l-1.5 6L13 7H9z"/>');
+    const GY_IKON_VISSZA = gySvg('<path d="M12.2 6.2A4.6 4.6 0 1 0 12.6 10" fill="none" stroke="#f0c86e" stroke-width="1.9" stroke-linecap="round"/><path d="M13.6 2.6l-.4 4.3-4-1.5z" fill="#f0c86e"/>');
+    const GY_ALAP = "linear-gradient(#3a2a12,#6e4f22)", GY_FOLOTT = "linear-gradient(#4d3818,#8a6630)";
+    const gyKulcs = () => K.PREFIX + "-gyorsszett-" + location.hostname + "-" + ((W.Character && W.Character.playerId) || 0);
+    const gyOlvas = () => { const o = K.olvas(gyKulcs(), null); return o && typeof o === "object" ? o : {}; };
+    const gyIr = o => K.ir(gyKulcs(), o);
+    const gyUzen = (t, tip) => { try { new W.UserMessage(t, tip || W.UserMessage.TYPE_HINT).show(); } catch (e) {  } };
+    const gyViselt = () => { const o = {}; GY_HELYEK.forEach(h => { const w = W.Wear && W.Wear.wear && W.Wear.wear[h]; o[h] = w && w.obj ? w.obj.item_id : 0; }); return o; };
+    const gyTargyai = e => { const o = {}; GY_HELYEK.forEach(h => { o[h] = e[h] || 0; }); return o; };
+    const gyEgyezik = (a, b) => GY_HELYEK.every(h => (a[h] || 0) === (b[h] || 0));
+    const gySzettek = () => (W.EquipManager && Array.isArray(W.EquipManager.list) ? W.EquipManager.list : null);
+    const gyValasztott = () => { const id = Number(K.ertek("gyorsSzett")) || 0, l = gySzettek(); return id && l ? l.filter(e => Number(e.equip_manager_id) === id)[0] || null : null; };
+    const gyRajta = () => { const e = gyValasztott(); return !!e && gyEgyezik(gyTargyai(e), gyViselt()); };
+    const gyNev = id => { try { return W.ItemManager.get(id).name; } catch (e) { return String(id); } };
+    let gyToltes = false; const gyVaro = [];
+    function gyListaBetolt(cb) {
+        if (cb) gyVaro.push(cb);
+        const kesz = () => { gyToltes = false; while (gyVaro.length) { try { gyVaro.shift()(); } catch (e) { csBelsoHiba("kenyelem:gyors-lista", e); } } };
+        if (gySzettek()) return kesz();
+        if (gyToltes) return;
+        const EM = W.EquipManager;
+        if (!EM || !W.Ajax || typeof W.Ajax.remoteCallMode !== "function") return kesz();
+        gyToltes = true;
+        try {
+            W.Ajax.remoteCallMode("inventory", "show_equip", {}, csVedett(d => {
+                try {
+                    if (d && !d.error && Array.isArray(d.data)) {
+                        EM.list = d.data;
+                        if (d.max !== undefined) EM.max = d.max;
+                        if (d.premium_max !== undefined) EM.premiumMax = d.premium_max;
+                        if (d.hasPremium !== undefined) EM.hasPremium = d.hasPremium;
+                    }
+                } catch (e) { csBelsoHiba("kenyelem:gyors-lista", e); }
+                kesz();
+            }, "kenyelem:gyors-lista"));
+        } catch (e) { kesz(); }
+    }
+    function gyVar(felt, ms, cb) {
+        const t0 = Date.now();
+        (function nez() {
+            let ok = false;
+            try { ok = felt(); } catch (e) { ok = false; }
+            if (ok || Date.now() - t0 > ms) return cb(ok);
+            setTimeout(nez, 150);
+        })();
+    }
+    function gyVisszaad(elozo, kesz) {
+        const l = gySzettek() || [];
+        const egyezo = l.filter(e => gyEgyezik(gyTargyai(e), elozo))[0];
+        if (egyezo) {
+            W.EquipManager.switchEquip(egyezo.equip_manager_id);
+            return gyVar(() => gyEgyezik(gyViselt(), elozo), 8000, ok => kesz(ok, []));
+        }
+        const hiany = [];
+        const sor = GY_HELYEK.filter(h => (gyViselt()[h] || 0) !== (elozo[h] || 0));
+        (function kov() {
+            const h = sor.shift();
+            if (!h) return kesz(hiany.length === 0, hiany);
+            const kell = elozo[h] || 0;
+            if (!kell) W.Wear.uncarry(h);
+            else {
+                const it = W.Bag.getItemByItemId(kell);
+                if (!it) { hiany.push(kell); return kov(); }
+                W.Wear.carry(it);
+            }
+            gyVar(() => (gyViselt()[h] || 0) === kell, 6000, ok => { if (!ok && kell) hiany.push(kell); kov(); });
+        })();
+    }
+    let gyGomb = null, gyBelso = null, gyCsik = null, gyFigyelo = null, gyOra = null, gyDolgozik = false, gyFent = 0;
+    function gyHely() {
+        const cc = document.getElementById("ui_character_container");
+        if (!cc || !gyGomb) return;
+        let max = 0;
+        cc.querySelectorAll(".char_links").forEach(el => { if (el !== gyGomb && el.offsetTop > max) max = el.offsetTop; });
+        const fent = (max || 111) + 26;
+        if (fent === gyFent && gyGomb.parentNode === cc) return;
+        gyFent = fent;
+        gyGomb.style.top = fent + "px";
+        const kep = getComputedStyle(cc).backgroundImage;
+        if (gyCsik) gyCsik.remove();
+        gyCsik = null;
+        if (kep && kep !== "none") {
+            gyCsik = document.createElement("div");
+            gyCsik.style.cssText = "position:absolute;left:143px;top:" + fent + "px;width:33px;height:28px;padding:0;margin:0;pointer-events:none;";
+            [[0, 26, 85], [26, 2, 137]].forEach(a => {
+                const d = document.createElement("div");
+                d.style.cssText = "position:absolute;left:0;top:" + a[0] + "px;width:33px;height:" + a[1] + "px;padding:0;margin:0;background-image:" + kep + ";background-repeat:no-repeat;background-position:-143px -" + a[2] + "px;";
+                gyCsik.appendChild(d);
+            });
+            cc.insertBefore(gyCsik, cc.firstChild);
+        }
+    }
+    function gyFrissit() {
+        if (!gyGomb) return;
+        const e = gyValasztott();
+        gyGomb.style.display = e ? "" : "none";
+        if (gyCsik) gyCsik.style.display = e ? "" : "none";
+        if (!e) return;
+        const rajta = gyRajta();
+        const ikon = rajta ? GY_IKON_VISSZA : GY_IKON_GYORS;
+        if (gyBelso.__ikon !== ikon) { gyBelso.__ikon = ikon; gyBelso.style.backgroundImage = ikon + "," + (gyBelso.__folott ? GY_FOLOTT : GY_ALAP); }
+        const szov = rajta ? "Vissza a korábbi ruhádhoz" : "Gyorsasági szett felvétele: <b>" + String(e.name).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]) + "</b>";
+        if (gyGomb.__szov !== szov) { gyGomb.__szov = szov; try { if (gyGomb._mpopup) gyGomb._mpopup.text = szov; else W.jQuery(gyGomb).addMousePopup(szov); } catch (x) { gyGomb.title = rajta ? "Vissza a korábbi ruhádhoz" : "Gyorsasági szett felvétele: " + e.name; } }
+    }
+    function gyKatt() {
+        if (gyDolgozik) return;
+        const e = gyValasztott();
+        if (!e) { gyUzen("Előbb válaszd ki a gyors szettet a csomag beállításaiban (Munkaruha-választó, Gyorsasági szett gomb)."); return; }
+        gyDolgozik = true;
+        const vege = () => { gyDolgozik = false; gyFrissit(); };
+        if (!gyRajta()) {
+            const t = gyOlvas(); t.elozo = gyViselt(); gyIr(t);
+            W.EquipManager.switchEquip(e.equip_manager_id);
+            gyVar(gyRajta, 8000, ok => { if (!ok) { const t2 = gyOlvas(); delete t2.elozo; gyIr(t2); } vege(); });
+            return;
+        }
+        const t = gyOlvas();
+        if (!t.elozo) { gyUzen("Nincs megjegyzett korábbi ruha: nem tudom, mi volt rajtad a gyorsszett előtt."); return vege(); }
+        gyVisszaad(t.elozo, (ok, hiany) => {
+            const t2 = gyOlvas(); delete t2.elozo; gyIr(t2);
+            if (hiany.length) gyUzen("A korábbi ruhádból néhány tárgy már nincs meg: " + hiany.map(gyNev).join(", "), W.UserMessage.TYPE_ERROR);
+            vege();
+        });
+    }
+    function gyEpit() {
+        const cc = document.getElementById("ui_character_container");
+        if (!cc || gyGomb) return;
+        gyGomb = document.createElement("div");
+        gyGomb.className = "char_links";
+        gyGomb.style.backgroundPosition = "0px " + GY_SOR + "px";
+        const gy = gyGomb.attachShadow({ mode: "open" });
+        gyBelso = document.createElement("div");
+        gyBelso.style.cssText = "position:absolute;left:3px;top:3px;right:3px;bottom:3px;pointer-events:none;background-repeat:no-repeat;background-position:center,0 0;background-size:17px 17px,100% 100%;padding:0;margin:0;box-sizing:border-box;";
+        gy.appendChild(gyBelso);
+        const folott = be => { gyBelso.__folott = be; gyGomb.style.backgroundPosition = (be ? "-25px " : "0px ") + GY_SOR + "px"; gyBelso.style.backgroundImage = (gyBelso.__ikon || GY_IKON_GYORS) + "," + (be ? GY_FOLOTT : GY_ALAP); };
+        gyGomb.addEventListener("mouseenter", csVedett(() => folott(true), "kenyelem:gyors-be"));
+        gyGomb.addEventListener("mouseleave", csVedett(() => folott(false), "kenyelem:gyors-ki"));
+        gyGomb.addEventListener("click", csVedett(gyKatt, "kenyelem:gyors-katt"));
+        folott(false);
+        cc.appendChild(gyGomb);
+        gyFent = 0;
+        gyHely();
+        gyFigyelo = new MutationObserver(csVedett(() => gyHely(), "kenyelem:gyors-oszlop"));
+        gyFigyelo.observe(cc, { childList: true });
+        gyFrissit();
+        gyOra = setInterval(csVedett(gyFrissit, "kenyelem:gyors-ora"), 1000);
+    }
+    function gyLe() {
+        if (gyOra) { clearInterval(gyOra); gyOra = null; }
+        if (gyFigyelo) { try { gyFigyelo.disconnect(); } catch (e) {  } gyFigyelo = null; }
+        if (gyGomb) { try { W.jQuery(gyGomb).removeMousePopup(); } catch (e) {  } gyGomb.remove(); gyGomb = null; gyBelso = null; }
+        if (gyCsik) { gyCsik.remove(); gyCsik = null; }
+        gyFent = 0;
+    }
+    function gyIndit() {
+        if (gyGomb) { gyFrissit(); return true; }
+        if (!(W.EquipManager && W.Wear && W.Bag && W.Bag.loaded && W.Character && W.Character.playerId && W.UserMessage && document.getElementById("ui_character_container"))) return false;
+        if (!(Number(K.ertek("gyorsSzett")) > 0)) return true;
+        gyListaBetolt(() => { if (K.be("ruha") && K.be("gyors") && !gyGomb) gyEpit(); });
+        return true;
+    }
+    function gySzettHTML(kulcs) {
+        const l = gySzettek();
+        const esc = x => String(x == null ? "" : x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
+        if (!l) { gyListaBetolt(() => K.jelez()); return '<span class="cs-mezo">Mentett gyors szett: a lista betöltése…</span>'; }
+        const most = Number(K.ertek(kulcs)) || 0;
+        const opc = ['<option value="0">(nincs)</option>'].concat(l.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "hu"))
+            .map(e => '<option value="' + esc(e.equip_manager_id) + '"' + (Number(e.equip_manager_id) === most ? " selected" : "") + ">" + esc(e.name) + "</option>"));
+        return '<span class="cs-mezo">Mentett gyors szett: <select class="cs-szett" data-szett="' + esc(kulcs) + '" aria-label="Mentett gyors szett">' + opc.join("") + "</select></span>";
+    }
     function varjRa(fn) { if (fn()) return; let n = 0; const t = setInterval(() => { n++; if (fn() || n > 240) clearInterval(t); }, 500); }
     const kesz = { db: false, mozi: false, m9: false, mt: false };
     function frissit() {
@@ -4744,6 +4931,7 @@ function modulKenyelem(K) {
         if ((K.be("db") || K.be("ruha")) && !kesz.mt) { kesz.mt = true; varjRa(munkaBurok); }
         if (K.be("mozi") && !kesz.mozi) { kesz.mozi = true; varjRa(moziBurok); }
         if (K.be("munka9") && !kesz.m9) { kesz.m9 = true; varjRa(m9Burok); }
+        if (K.be("ruha") && K.be("gyors")) varjRa(gyIndit); else gyLe();
         if (K.be("regen")) varjRa(() => { if (!W.Character || !document.getElementById("ui_character_container")) return false; regIndit(); return true; }); else regLe();
         frissitoLep();
         if (!K.be("mozi")) moziLe();
@@ -4753,7 +4941,7 @@ function modulKenyelem(K) {
         if (k === "munka9" && m9Utk) return { utk: "A munkaablakban már van egy másik 9 × 15 mp-es gomb, ezért a miénk nem jelenik meg. Ha a csomagét szeretnéd, a másikat kapcsold ki." };
         return null;
     }
-    return { frissit, allapot, get proba() { return { esemTargy, esemKulcsbol, esemEv }; } };
+    return { frissit, allapot, szettHTML: gySzettHTML, get proba() { return { esemTargy, esemKulcsbol, esemEv, gyEgyezik, gyTargyai, gyHely: () => gyHely(), gyGomb: () => gyGomb, gyKatt: () => gyKatt() }; } };
 }
 function modulEsemeny(K) {
     const JEL = "csomag" + (K.TESZT ? "-teszt" : "");
@@ -5244,11 +5432,17 @@ function modulMunkaruha(K) {
         var sz = 1;
         try
         {
-            var kepek = document.querySelectorAll('#buffbars .buff_div_event img');
-            for (var i = 0; i < kepek.length; i++)
+            var dobozok = document.querySelectorAll('#buffbars .buff_div_event');
+            for (var i = 0; i < dobozok.length; i++)
             {
-                var m = String(kepek[i].getAttribute('title') || '').match(/\+\s*(\d+(?:[.,]\d+)?)\s*%\s*munkapont/i);
-                if (m) sz += parseFloat(m[1].replace(',', '.')) / 100;
+                var elemek = [dobozok[i]].concat(Array.prototype.slice.call(dobozok[i].querySelectorAll('*')));
+                for (var j = 0; j < elemek.length; j++)
+                {
+                    var el = elemek[j], p = el._mpopup && el._mpopup.text;
+                    var szov = String(el.getAttribute('title') || '') + ' ' + (typeof p === 'string' ? p : (p && p.content != null ? String(p.content) : ''));
+                    var m = szov.replace(/<[^>]*>/g, ' ').match(/\+\s*(\d+(?:[.,]\d+)?)\s*%\s*munkapont/i);
+                    if (m) { sz += parseFloat(m[1].replace(',', '.')) / 100; break; }
+                }
             }
         }
         catch (e)
