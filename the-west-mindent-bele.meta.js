@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.4
+// @version      1.0.5
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -18,7 +18,6 @@
 // ==/UserScript==
 /* MINDENT BELE VALTOZASOK KEZDETE */
 const CS_VALTOZASOK = [
-    "Új kapcsoló: Gyorsasági szett gomb (a Munkaruha-választó alatt). A portré melletti oszlopban egy gomb felveszi a kiválasztott mentett szettet, újra megnyomva visszaadja a korábbi ruhádat.",
-    "Bandita-javítás: a visszaszámláló a valódi időt mutatja, már nem ugrik vissza 20 másodpercet, és a bandita akkor nyílik meg, amikor kiírja."
+    "Munkaruha-választó: új Pénz gomb a munkaablakban, a $ sor végén. Felveszi azt a ruhát, amelyben a munka a legtöbb pénzt hozza. Zárt munkánál is ott van, és olyan ruhát választ, amelyik ki is nyitja a munkát."
 ];
 /* MINDENT BELE VALTOZASOK VEGE */
