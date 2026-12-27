@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.5
+// @version      1.0.6
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -58,7 +58,7 @@ function csHallgat(cel, tipus, fn, opt) {
     try { cel.addEventListener(tipus, v, opt); } catch (e) { csBelsoHiba("figyelő-felvétel " + tipus, e); }
     return () => { try { cel.removeEventListener(tipus, v, opt); } catch (e) {  } };
 }
-const CS_VERZIO = "1.0.5";
+const CS_VERZIO = "1.0.6";
 const CS_EPITES = "";
 const CS_TESZT = !!CS_EPITES;
 const CS_PREFIX = "smcz-csomag" + (CS_TESZT ? "-teszt" : "");
@@ -70,7 +70,9 @@ const CS_FRISS_META_URL = "https://kiszamolja.github.io/the-west-kalkulator-inve
 const CS_FRISS_META = CS_PREFIX + "-frissites-meta";
 const CS_FRISS_TARTALEK = CS_PREFIX + "-frissites-tartalek-nap";
 const CS_VALTOZASOK = [
-    "Munkaruha-választó: új Pénz gomb a munkaablakban, a $ sor végén. Felveszi azt a ruhát, amelyben a munka a legtöbb pénzt hozza. Zárt munkánál is ott van, és olyan ruhát választ, amelyik ki is nyitja a munkát."
+    "Új kapcsoló: Szűrés és sorrend a felszerelésben. Tölcsér gomb a táska alján: csak szett, csak nem szett, és a legtöbb darab elöl, bármelyik kategóriában. Amíg be van kapcsolva a szűrés, a tölcsér zöld.",
+    "Új kapcsoló: Eladásnál Mind és Mind −1 gomb. A bolti eladás ablakában beírja az összes darabot, vagy egyet meghagy. Az eladást továbbra is az „Igen” gombbal te indítod.",
+    "Cset színezés: új színválasztó 137 színnel, a + és − gomb mellett."
 ];
 const csEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 function csOlvas(k, alap) { try { const v = JSON.parse(GM_getValue(k, "null")); return v == null ? alap : v; } catch (e) { return alap; } }
@@ -234,11 +236,11 @@ const CS_SOROK = [
     { k: "kalandBub", cim: "Kaland buborék a kalandadónál", sz: "A kalandadó listájában a kaland ikonjára mutatva: a még nem teljesült feltételek és a jutalom." },
     { k: "advent", cim: "Adventi naptár: a mai ajtó", sz: "December 1. és 24. között a jelző táblája szól, ha a mai ajtó még zárva van (napi egy kérés, csak olvas), és a naptárban a mai ajtó sárga kerettel kiemelve." },
     { k: "jutalomKi", cim: "Kalandjutalom ablak kihagyása", sz: "A kaland leadása után a „Sikeres kaland / Jutalom” ablak nem jelenik meg. A jutalom ugyanúgy megjön." },
-    { k: "kalandLezar", cim: "Elfogad és lezár a kalandadónál", sz: "Teljesített kalandnál „Elfogad és lezár” gomb a kalandadónál, a kaland teljesítését jelző ablak nem jön elő. Választható jutalomnál nincs ilyen gomb." },
+    { k: "kalandLezar", cim: "Elfogad és lezár gomb", sz: "Ha egy kaland minden feltétele teljesült, a kalandadónál egy gombbal elfogadod és le is zárod. Választható jutalomnál nincs ilyen gomb." },
     { k: "qLink", cim: "TW-Calc és wiki gomb a kalandablakban", sz: "A kalandadó és a kalandkönyv ablakában a kaland neve mellett két gomb: a kaland a wikin és a TW-Calc.net oldalon (új lapon). Ha a sorban már van TW-Calc könyv, csak a wiki gomb kerül mellé." },
     { k: "qRuha", cim: "Kalandban kért ruha keresése", sz: "A „Vedd fel ezt” feltételnél, a sor elején: táska ikon, ha a tárgy a táskádban van (kattintásra megnyílik a felszerelés, és a táska rákeres), bolt ikon, ha nincs nálad, de városi boltban kapható (kattintásra a Boltkereső nyílik erre a tárgyra). A kalandablakban és a kaland nyomkövetőben." },
     { k: "qtZar", cim: "Kaland nyomkövető zárva indul", sz: "Betöltéskor (és ha a játék újra létrehozza, pl. MPI után) a Kaland nyomkövető ablaka összecsukva marad; a menüsáv ikonjával nyitod ki, amikor kell." },
-    { k: "munka9", cim: "9 × 15 mp munka egy kattintással", sz: "A munkaablakban egy gomb: 9 rövid (15 mp-es) munka a sorba, mintha kilencszer indítanád." },
+    { k: "munka9", cim: "9 × 15 mp gomb", sz: "A munkaablakban egy gomb: egyszerre legfeljebb 9 rövid (15 mp-es) munkát tesz a sorba." },
     { k: "mozi", cim: "Mozi: videó kihagyása", sz: "A mozi ablakában Kihagyás gomb: 15 mp után kattintható, és a jutalom átvehető, ugyanúgy, mint a videó végén.", info: "A 15 mp az InnoGames szabálya miatt van (Perseus v1.2.2, 2024. jan. 26.); ha nincs videó, a játék saját viselkedése marad." }
 ];
 const CS_BOVITES = [];
@@ -635,7 +637,7 @@ function csEpit() {
       <div class="stage">
         <div class="cs-tart" id="tart"></div>
         <div class="cs-hiba" id="cshiba" hidden></div>
-        <div class="cs-also"><span>A csomagot saját felelősségedre használd!</span><span class="alairas">Crafted with <span class="sziv">♥</span> by smcZ</span></div>
+        <div class="cs-also"><span>A csomagot saját felelősségedre használd, nem hivatalos kiegészítő!</span><span class="alairas">Crafted with <span class="sziv">♥</span> by smcZ</span></div>
       </div>`;
     csGyoker.appendChild(frame);
     document.body.appendChild(csHost);
@@ -8597,7 +8599,7 @@ function modulMunkaruha(K) {
         return false;
     }
     var AKCIO_RES = 2;
-    function akcioGomb(tarto, akcio, mod, buborek, jobbra)
+    function akcioGomb(tarto, akcio, mod, buborek, jobbra, alulrol)
     {
         var el = tarto.querySelector('.' + OSZTALY + '-akcio[data-mod="' + mod + '"]');
         var ar = akcio ? akcio.getBoundingClientRect() : null;
@@ -8660,6 +8662,16 @@ function modulMunkaruha(K) {
         el.style.width = meret + 'px';
         el.style.minWidth = meret + 'px';
         el.style.height = meret + 'px';
+        if (alulrol)
+        {
+            var sz = el.parentNode;
+            el.style.left = 'auto';
+            el.style.top = 'auto';
+            el.style.right = Math.round(sr.left + bx + sz.clientWidth - (ar.left - AKCIO_RES)) + 'px';
+            el.style.bottom = Math.round(sr.top + by + sz.clientHeight - (ar.top + meret)) + 'px';
+            el.style.display = '';
+            return;
+        }
         el.style.left = Math.round((jobbra ? ar.right + jobbra.res : ar.left - AKCIO_RES - meret) - sr.left - bx) + 'px';
         el.style.top = Math.round((jobbra ? ar.top + (ar.height - meret) / 2 : ar.top) - sr.top - by) + 'px';
         el.style.display = '';
@@ -8999,7 +9011,7 @@ function modulMunkaruha(K) {
     }
     function utmutatoVillam(d)
     {
-        akcioGomb(d, d.querySelector('.tw2gui_dialog_actions .tw2gui_button:not(.' + OSZTALY + '-akcio)'), 'gyors', FEJLEC_BUBOREK);
+        akcioGomb(d, d.querySelector('.tw2gui_dialog_actions .tw2gui_button:not(.' + OSZTALY + '-akcio)'), 'gyors', FEJLEC_BUBOREK, null, true);
     }
     function erodParbeszed(d)
     {
@@ -13354,6 +13366,22 @@ function modulCset(K) {
     const VISSZA = {};
     Object.keys(FORDIT).forEach(k => { if (!(FORDIT[k] in FORDIT)) VISSZA[FORDIT[k]] = k; });
     const MINTA = [["999"], ["900"], ["950"], ["990"], ["090"], ["099"], ["009"], ["909"], ["506"], ["900", "990", "090", "099", "009"], ["950", "909"], ["009", "099"], ["900", "999"]];
+    const MEH = [
+        "704 703 701 700 710 730 740",
+        "705 905 903 901 910 930 950 750",
+        "706 906 925 924 922 942 952 960 760",
+        "707 908 927 946 945 954 964 972 980 770",
+        "607 809 929 948 957 955 975 984 992 890 670",
+        "507 609 729 849 959 978 987 995 894 792 690 570",
+        "407 509 529 649 759 879 998 897 795 694 592 590 470",
+        "307 309 429 549 559 789 798 595 594 492 390 370",
+        "107 109 229 459 579 599 597 495 292 190 170",
+        "007 019 249 469 489 498 496 294 091 070",
+        "017 039 259 279 299 297 295 093 071",
+        "037 059 069 089 098 096 095 073",
+        "047 057 067 077 076 075 074",
+        "999 888 777 666 555 444 333 222 111 000"
+    ].map(x => x.split(" "));
     const hex = c => "#" + String(c).split("").map(d => Math.floor(Number(d) * 15 / 9).toString(16)).join("");
     const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
     const jo = c => /^[0-9]{3}$/.test(String(c));
@@ -13561,8 +13589,46 @@ function modulCset(K) {
 .cs-sajat{ display:flex; align-items:center; gap:6px; font-size:12px; margin:-2px 0 8px }
 .cs-sajat i{ color:#66563b }
 .cs-halv{ opacity:.45; pointer-events:none }
+#cs-tart{ max-height:max(300px, calc(100vh - 170px)); overflow-y:auto; scrollbar-color:#705020 #d7c6a1; scrollbar-width:thin }
+.cs-gcs{ display:inline-flex; gap:6px; align-items:stretch }
+.cs-gcs .cs-mehg{ display:inline-flex; align-items:center }
+.cs-gcs .cs-mehg.be{ box-shadow:inset 0 -3px 0 #3a8a3a }
+.cs-stop.kij{ outline:2px solid #7a3d12; background:#e2d3ac }
+.cs-meh{ margin:0 0 8px; padding:8px; border:1px solid #8f7a51; background:rgba(251,245,230,.55) }
+.cs-meh svg{ display:block; margin:0 auto; max-width:100% }
+.cs-meh polygon{ cursor:pointer; stroke:#2b1d10; stroke-width:.5 }
+.cs-meh polygon:hover{ stroke:#fff; stroke-width:2 }
+.cs-meh polygon.v{ stroke:#2b1d10; stroke-width:3 }
+.cs-meh-al{ display:flex; align-items:center; justify-content:center; gap:8px; margin-top:6px; font-size:12px; color:#51432d }
+.cs-meh-al i{ width:30px; height:14px; border:1px solid #2b1d10 }
 `;
     let ablak = null, munka = null, valasztott = "alap";
+    let mehNyit = false, kij = 0;
+    const kijHely = c => Math.max(0, Math.min(kij, c.szinek.length - 1));
+    const MEH_IKON = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g stroke="#2b1d10" stroke-width=".6"><path d="M4 1l3 1.7v3.4L4 7.8 1 6.1V2.7z" fill="#e44"/><path d="M10 1l3 1.7v3.4l-3 1.7-3-1.7V2.7z" fill="#3b3"/><path d="M7 6.1l3 1.7v3.4L7 13l-3-1.8V7.8z" fill="#46e"/></g></svg>';
+    function mehAlso(b) { const i = kijHely(b), c = b.szinek[i]; return '<i style="background:' + hex(c) + '"></i><span>' + (b.szinek.length > 1 ? (i + 1) + ". szín: " : "Szín: ") + esc(c) + "</span>"; }
+    function mehHTML(b) {
+        const S = 13, G = S * Math.sqrt(3), SZ = 330, most = b.szinek[kijHely(b)];
+        const cella = (kod, x, y) => '<polygon data-cs-meh="' + kod + '"' + (kod === most ? ' class="v"' : "") + ' points="' + [0, 1, 2, 3, 4, 5].map(n => { const a = Math.PI / 3 * n - Math.PI / 2; return (x + (S - .4) * Math.cos(a)).toFixed(1) + "," + (y + (S - .4) * Math.sin(a)).toFixed(1); }).join(" ") + '" fill="' + hex(kod) + '"><title>' + kod + "</title></polygon>";
+        let v = "", t = "";
+        MEH.forEach((sor, r) => {
+            const y = 16 + S * 1.5 * r + (r === MEH.length - 1 ? 14 : 0);
+            sor.forEach((kod, i) => { const h = cella(kod, SZ / 2 + (i - (sor.length - 1) / 2) * G, y); if (kod === most) v = h; else t += h; });
+        });
+        return '<div class="cs-meh"><svg width="' + SZ + '" height="302" viewBox="0 0 ' + SZ + ' 302" role="group" aria-label="További színek">' + t + v + '</svg><div class="cs-meh-al">' + mehAlso(b) + "</div></div>";
+    }
+    function kijRajz(c) {
+        const g = ablak && ablak.gyoker();
+        if (!g || !c) return;
+        const i = kijHely(c), kod = c.szinek[i];
+        g.querySelectorAll(".cs-stop").forEach((e, n) => e.classList.toggle("kij", c.szinek.length > 1 && n === i));
+        const m = g.querySelector(".cs-meh");
+        if (!m) return;
+        m.querySelectorAll("polygon.v").forEach(e => { if (e.getAttribute("data-cs-meh") !== kod) e.classList.remove("v"); });
+        const p = m.querySelector('[data-cs-meh="' + kod + '"]');
+        if (p && !p.classList.contains("v")) { p.classList.add("v"); p.parentNode.appendChild(p); }
+        m.querySelector(".cs-meh-al").innerHTML = mehAlso(c);
+    }
     function cel() { return valasztott === "alap" ? munka : (munka.szobak[valasztott] || null); }
     function minta(sz, mod) {
         let t = "Szép napot mindenkinek!";
@@ -13592,9 +13658,10 @@ function modulCset(K) {
         const kod = b.mod === "x" ? "(nem színez)" : atir("Szép napot mindenkinek!", b).replace(/⁠/g, "·");
         const MODG = m => '<button type="button" class="pkat' + (b.mod === m[0] ? " aktiv" : "") + '" data-cs-mod="' + m[0] + '">' + m[1] + "</button>";
         return '<div class="cs-s"><div style="display:flex;align-items:center;gap:6px;width:100%"><span class="cs-lab" style="min-width:0">Mód</span><span class="pkatvalaszto">' + MODG(MOD[3]) + '</span></div><span class="pkatvalaszto">' + MOD.slice(0, 3).map(MODG).join("") + '<button type="button" class="pkat' + (b.felk ? " aktiv" : "") + '" data-cs-felk title="Félkövér betű (a színezéssel együtt)" style="font-weight:bold">Félkövér</button>' + "</span></div>" +
-            '<div class="cs-s"><span class="cs-lab">Színek</span>' + b.szinek.map((c, i) => '<span class="cs-stop"><i style="background:' + hex(c) + '"></i><input data-cs-szin="' + i + '" value="' + esc(c) + '" maxlength="3" inputmode="numeric" aria-label="' + (i + 1) + '. szín (vörös, zöld, kék: 0-9)"></span>').join("") +
-            '<button type="button" class="gomb" data-cs-plusz' + (b.szinek.length >= 5 ? " disabled" : "") + ">+</button>" +
-            '<button type="button" class="gomb" data-cs-minusz' + (b.szinek.length <= 1 ? " disabled" : "") + ">−</button></div>" +
+            '<div class="cs-s"><span class="cs-lab">Színek</span>' + b.szinek.map((c, i) => '<span class="cs-stop' + (b.szinek.length > 1 && i === kijHely(b) ? " kij" : "") + '"><i style="background:' + hex(c) + '"></i><input data-cs-szin="' + i + '" value="' + esc(c) + '" maxlength="3" inputmode="numeric" aria-label="' + (i + 1) + '. szín (vörös, zöld, kék: 0-9)"></span>').join("") +
+            '<span class="cs-gcs"><button type="button" class="gomb" data-cs-plusz' + (b.szinek.length >= 5 ? " disabled" : "") + ">+</button>" +
+            '<button type="button" class="gomb" data-cs-minusz' + (b.szinek.length <= 1 ? " disabled" : "") + ">−</button>" +
+            '<button type="button" class="gomb cs-mehg' + (mehNyit ? " be" : "") + '" data-cs-mehnyit aria-expanded="' + mehNyit + '" title="További színek" aria-label="További színek">' + MEH_IKON + "</button></span></div>" + (mehNyit ? mehHTML(b) : "") +
             '<div class="cs-s"><span class="cs-lab">Gyors színek</span><span class="cs-mintak">' + MINTA.map((m, i) => '<button type="button" data-cs-minta="' + i + '" title="' + m.join(" ") + '" style="background:' + (m.length === 1 ? hex(m[0]) : "linear-gradient(90deg," + m.map(hex).join(",") + ")") + '"></button>').join("") + "</span></div>" +
             '<div class="cs-s"><span class="cs-lab">Mentések</span><span class="pkatvalaszto">' + b.ment.map((m, i) => '<button type="button" class="pkat cs-hely' + (i === b.hely ? " aktiv" : "") + (m ? "" : " ures") + '" data-cs-hely="' + i + '" title="' + (m ? "Betöltés: " + esc(m.szinek.join(" ")) : "Üres hely") + '">' + (i + 1) + "</button>").join("") + "</span>" +
             '<button type="button" class="gomb" data-cs-mentes>Mentés ide</button></div>' +
@@ -13611,7 +13678,7 @@ function modulCset(K) {
     }
     function kattint(t) {
         let x;
-        if ((x = t.closest("[data-cs-szoba]"))) { valasztott = x.getAttribute("data-cs-szoba"); rajz(); return; }
+        if ((x = t.closest("[data-cs-szoba]"))) { valasztott = x.getAttribute("data-cs-szoba"); kij = 0; rajz(); return; }
         if (t.closest("[data-cs-sajat]")) {
             if (valasztott === "alap") return;
             if (t.checked) { const a = munka; munka.szobak[valasztott] = { mod: a.mod, felk: a.felk, szinek: a.szinek.slice() }; }
@@ -13623,10 +13690,13 @@ function modulCset(K) {
         if (!c) return;
         if ((x = t.closest("[data-cs-mod]"))) c.mod = x.getAttribute("data-cs-mod");
         else if (t.closest("[data-cs-felk]")) c.felk = !c.felk;
+        else if (t.closest("[data-cs-mehnyit]")) { mehNyit = !mehNyit; rajz(); return; }
+        else if ((x = t.closest("[data-cs-meh]"))) c.szinek[kijHely(c)] = x.getAttribute("data-cs-meh");
+        else if ((x = t.closest(".cs-stop"))) { kij = Array.prototype.indexOf.call(x.parentNode.querySelectorAll(".cs-stop"), x); kijRajz(c); return; }
         else if (t.closest("[data-cs-plusz]")) { if (c.szinek.length < 5) c.szinek.push(c.szinek[c.szinek.length - 1]); }
         else if (t.closest("[data-cs-minusz]")) { if (c.szinek.length > 1) c.szinek.pop(); }
-        else if ((x = t.closest("[data-cs-minta]"))) c.szinek = MINTA[Number(x.getAttribute("data-cs-minta"))].slice();
-        else if ((x = t.closest("[data-cs-hely]"))) { const i = Number(x.getAttribute("data-cs-hely")); munka.hely = i; const m = munka.ment[i]; if (m) { c.szinek = m.szinek.slice(); c.mod = m.mod; c.felk = m.felk === true; } }
+        else if ((x = t.closest("[data-cs-minta]"))) { c.szinek = MINTA[Number(x.getAttribute("data-cs-minta"))].slice(); kij = 0; }
+        else if ((x = t.closest("[data-cs-hely]"))) { const i = Number(x.getAttribute("data-cs-hely")); munka.hely = i; const m = munka.ment[i]; if (m) { c.szinek = m.szinek.slice(); kij = 0; c.mod = m.mod; c.felk = m.felk === true; } }
         else if (t.closest("[data-cs-mentes]")) munka.ment[munka.hely] = { szinek: c.szinek.slice(), mod: c.mod, felk: c.felk };
         else if (t.closest("[data-cs-alap]")) { c.mod = "n"; c.felk = false; c.szinek = ["999"]; }
         else if (t.closest("[data-cs-ok]")) { ment(munka); jelFrissit(); ablak.valt(false); return; }
@@ -13644,7 +13714,7 @@ function modulCset(K) {
                     if (v !== e.target.value) e.target.value = v;
                     if (!jo(v)) return;
                     const c = cel(); if (!c) return;
-                    c.szinek[Number(i)] = v; ment(munka); jelFrissit();
+                    c.szinek[Number(i)] = v; ment(munka); jelFrissit(); kij = Number(i); kijRajz(c);
                     const sw = e.target.parentNode.querySelector("i"); if (sw) sw.style.background = hex(v);
                     const g2 = ablak.gyoker();
                     g2.querySelector(".cs-elo").innerHTML = minta(c.szinek, c.mod);
@@ -20418,6 +20488,289 @@ function modulTargykereso(K) {
     }
     return { frissit, allapot: () => null, get proba() { return { kategoriak, keres, norm }; } };
 }
+csBovit({
+    k: "tszuro", alap: false, utan: "qis",
+    sor: { k: "tszuro", cim: "Szűrés és sorrend a felszerelésben", sz: "Tölcsér gomb a felszerelés alsó sávjában: csak szett, csak nem szett, és a legtöbb darab elöl, bármelyik kategóriában. Megmarad, amíg vissza nem állítod; addig a tölcsér zöld.", info: "Kérést nem küld. A „Frissen változott” fülre nem hat." },
+    modul: () => tszModul()
+});
+let TSZ = null;
+function tszModul() { if (!TSZ) TSZ = modulTaskaSzuro(K); return TSZ; }
+function modulTaskaSzuro(K) {
+    const W = K.W;
+    const GOMB = K.PREFIX + "-tszuro";
+    const JEL = "__smczTaskaSzuro" + (K.TESZT ? "Teszt" : "");
+    const RES = 18, MENU_SZ = 200;
+    const TIPUS = ["belt", "body", "foot", "head", "neck", "pants", "animal", "right_arm", "left_arm", "yield", "recipe"];
+    const KESZ = ["upgradeable", "setitem", "questitem", "useable"];
+    const CSAK_SORREND = ["setitem", "recipe", "questitem", "useable"];
+    const ismert = kat => TIPUS.indexOf(kat) >= 0 || KESZ.indexOf(kat) >= 0;
+    const szettes = kat => ismert(kat) && CSAK_SORREND.indexOf(kat) < 0;
+    let all = null, allKulcs = "";
+    function kulcs() { let id = 0; try { id = Number(W.Character && W.Character.playerId) || 0; } catch (e) { id = 0; } return GOMB + ":" + String(location.host || "").toLowerCase() + ":" + id; }
+    function allas() {
+        const k = kulcs();
+        if (!all || allKulcs !== k) {
+            const t = K.olvas(k, null) || {};
+            all = { szett: t.szett === "csak" || t.szett === "nem" ? t.szett : "mind", sok: t.sok === true };
+            allKulcs = k;
+        }
+        return all;
+    }
+    const aktiv = () => allas().szett !== "mind" || allas().sok;
+    const hat = kat => ismert(kat) && (allas().sok || (allas().szett !== "mind" && szettes(kat)));
+    function alakit(kat, l) {
+        const B = W.Bag, a = allas(), t = id => { const x = B.getItemByItemId(id); if (!x || !x.obj) throw new Error("ismeretlen tárgy a táskában"); return x; };
+        let ki = l.slice();
+        if (szettes(kat) && a.szett !== "mind") ki = ki.filter(id => !!t(id).obj.set === (a.szett === "csak"));
+        if (a.sok) ki = ki.map((id, i) => ({ id, i, n: Number(t(id).count) || 0 })).sort((p, q) => q.n - p.n || p.i - q.i).map(p => p.id);
+        return ki;
+    }
+    let rajzolt = null;
+    function csere(o, nev, keszit) {
+        if (!o || typeof o[nev] !== "function") return false;
+        if (o[nev][JEL]) return true;
+        const uj = keszit(o[nev]);
+        try { Object.defineProperty(uj, JEL, { value: true }); } catch (e) { uj[JEL] = true; }
+        o[nev] = uj;
+        return true;
+    }
+    function burkol() {
+        const I = W.Inventory, B = W.Bag;
+        if (!I || !B || typeof I.addItems !== "function" || typeof I.calcPages !== "function") return;
+        ["getItemsIdsByType", "getItemsByFilter"].forEach(n => csere(B, n, eredeti => function () {
+            const l = eredeti.apply(this, arguments);
+            if (!rajzolt || !Array.isArray(l)) return l;
+            try { return alakit(rajzolt, l); } catch (e) { K.hiba("táska szűrés", e); return l; }
+        }));
+        ["addItemsByCategory", "showPredefinedFilter"].forEach(n => csere(I, n, eredeti => function (kat, kezd, lap) {
+            if (rajzolt || !K.be("tszuro") || !hat(kat)) return eredeti.apply(this, arguments);
+            rajzolt = kat;
+            try {
+                try { const db = Number(I.calcPages(kat)), m = Number(I.size); if (db > 0 && m > 0 && lap >= db) { lap = db - 1; kezd = lap * m; } } catch (e) { K.hiba("táska szűrés lapozás", e); }
+                return eredeti.call(this, kat, kezd, lap);
+            } finally { rajzolt = null; }
+        }));
+    }
+    const ablakEl = () => document.querySelector(".tw2gui_window.inventory");
+    function mostani() {
+        const ab = ablakEl(), a = ab && ab.querySelector(".filters .filter_inventory.active[data-category]");
+        return a ? a.getAttribute("data-category") : null;
+    }
+    function ujra() {
+        const kat = mostani();
+        if (ismert(kat) && W.Inventory && typeof W.Inventory.addItems === "function") W.Inventory.addItems(kat, 1);
+    }
+    const TOLCSER = szin => "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20"><path d="M3 5h18l-7 8v6l-4 2v-8z" fill="' + szin + '"/></svg>');
+    const SZ_NEV = { mind: "", csak: "Csak szett", nem: "Csak nem szett" };
+    function cim(kat) {
+        if (kat === "new") return "Szűrés és sorrend\nA „Frissen változott” fülre nem hat.";
+        const a = allas(), r = [SZ_NEV[a.szett], a.sok ? "Legtöbb darab elöl" : ""].filter(Boolean);
+        return r.length ? "Szűrés be van kapcsolva\n" + r.join(" · ") : "Szűrés és sorrend";
+    }
+    function allit() {
+        const ab = ablakEl(), g = ab && ab.querySelector("." + GOMB);
+        if (!g) return;
+        const kat = mostani(), be = aktiv(), t = cim(kat), o = kat === "new" ? "0.45" : "1";
+        if (g.title !== t) g.title = t;
+        if (g.style.opacity !== o) g.style.opacity = o;
+        const jel = be ? "1" : "0";
+        if (g.getAttribute("data-be") !== jel) {
+            g.setAttribute("data-be", jel);
+            const k = g.querySelector("img");
+            if (k) k.src = TOLCSER(be ? "#b8f0a0" : "#f6e3b6");
+        }
+    }
+    function gombKi() {
+        if (!K.be("tszuro")) return;
+        burkol();
+        const ab = ablakEl(), fej = ab && ab.querySelector(".tw2gui_button.upgrade_items");
+        if (!fej || !fej.parentNode) { zar(); return; }
+        let g = ab.querySelector("." + GOMB);
+        if (!g) {
+            try { const G = W.west.gui, m = new G.Iconbutton(new G.Icon("search"), function () {  }).getMainDiv(); g = m && m.jquery ? m[0] : m; } catch (e) { g = null; }
+            if (!g) return;
+            g.classList.add(GOMB);
+            const img = g.querySelector("img") || g.appendChild(document.createElement("img"));
+            img.className = ""; img.alt = ""; img.src = TOLCSER("#f6e3b6");
+            img.style.cssText = "position:absolute;left:8px;top:8px;width:20px;height:20px;margin:0;background:none;pointer-events:none";
+            g.style.position = "absolute";
+            g.addEventListener("click", csVedett(e => { e.stopPropagation(); if (menu) zar(); else nyit(g); }, "taskaszuro:click"));
+            fej.parentNode.insertBefore(g, fej.nextSibling);
+        }
+        igazit(g, fej);
+        allit();
+    }
+    function igazit(g, fej) {
+        const sz = g.offsetParent, ab = ablakEl();
+        if (!sz || !ab) return;
+        const latszik = e => (e && e.getBoundingClientRect().width ? e : null);
+        const ker = latszik(ab.querySelector(".tw2gui_iconbutton.open_search")), sarok = latszik(ab.querySelector(".bag_resize")), minta = sarok || ker || fej;
+        const f = fej.getBoundingClientRect();
+        if (!f.width) return;
+        const s = sz.getBoundingClientRect(), sr = sarok ? sarok.getBoundingClientRect() : null;
+        let bal = f.right + RES;
+        if (sr && sr.left > f.left && bal + 36 > sr.left) bal = Math.max(f.right, sr.left - 36);
+        const cel = Math.round(bal - s.left - sz.clientLeft) + "px";
+        const dy = () => Math.round(minta.getBoundingClientRect().top - g.getBoundingClientRect().top);
+        if (g.style.bottom && g.style.left === cel && !dy()) return;
+        g.style.top = "auto";
+        g.style.left = cel;
+        if (!g.style.bottom) g.style.bottom = "11px";
+        const d = dy();
+        if (d) g.style.bottom = (parseFloat(g.style.bottom) - d) + "px";
+        if (menu) menuHely(g);
+    }
+    let menu = null;
+    const CSS = ":host{all:initial;position:absolute;z-index:40;width:" + MENU_SZ + "px}.m{box-sizing:border-box;background:#f1e2bf;color:#2b1d10;border:2px solid #3a2410;border-radius:4px;box-shadow:0 4px 12px #000a;font:12px Arial,sans-serif;padding:6px 0}" +
+        "h3{font:bold 11px Arial,sans-serif;color:#6b5230;margin:4px 10px 3px;border-bottom:1px solid #c9b48c;padding-bottom:2px}button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:7px;width:100%;padding:3px 10px;cursor:pointer}" +
+        "button:hover{background:#e2cf9f}button:focus-visible{outline:2px solid #7a3d12;outline-offset:-2px}button i{width:11px;height:11px;border-radius:50%;border:1.5px solid #6b5230;box-sizing:border-box;flex:none}button.v{font-weight:bold}button.v i{background:radial-gradient(#6b5230 45%,transparent 50%)}" +
+        "button.ki{opacity:.45}.megj{padding:2px 10px;font-size:11px;color:#6b5230}.vissza{margin-top:4px;border-top:1px solid #c9b48c;color:#6a4a1c;text-decoration:underline;font-size:11.5px}";
+    function menuRajz() {
+        if (!menu) return;
+        const a = allas(), kat = mostani(), sor = (m, v, n, ki) => '<button type="button" role="menuitemradio" aria-checked="' + v + '" class="' + (v ? "v" : "") + (ki ? " ki" : "") + '" data-m="' + m + '"><i></i>' + n + "</button>";
+        const nincsSz = kat === "new" || (ismert(kat) && !szettes(kat));
+        menu.shadowRoot.querySelector(".m").innerHTML = "<h3>Szett-tárgyak</h3>" + sor("mind", a.szett === "mind", "Mind", nincsSz) + sor("csak", a.szett === "csak", "Csak szett", nincsSz) + sor("nem", a.szett === "nem", "Csak nem szett", nincsSz) +
+            "<h3>Sorrend</h3>" + sor("alap", !a.sok, "A játék sorrendje", kat === "new") + sor("sok", a.sok, "Legtöbb darab elöl", kat === "new") +
+            (kat === "new" ? '<div class="megj">Ezen a fülön nem hat.</div>' : nincsSz ? '<div class="megj">Itt csak a sorrend hat.</div>' : "") +
+            '<button type="button" class="vissza" data-m="vissza">Minden vissza alapra</button>';
+    }
+    function menuHely(g) {
+        const sz = g.offsetParent;
+        if (!menu || !sz) return;
+        menu.style.left = Math.max(4, Math.min(g.offsetLeft, sz.clientWidth - MENU_SZ - 6)) + "px";
+        menu.style.bottom = (parseFloat(g.style.bottom) + g.offsetHeight + 6) + "px";
+    }
+    function kivul(e) {
+        const ut = e.composedPath ? e.composedPath() : [e.target];
+        if (!menu || !menu.isConnected || !ut.some(x => x === menu || (x && x.classList && x.classList.contains(GOMB)))) zar();
+    }
+    function billentyu(e) { if (e.key === "Escape") zar(); }
+    function nyit(g) {
+        zar();
+        menu = document.createElement("div");
+        menu.className = GOMB + "-menu";
+        const gy = menu.attachShadow({ mode: "open" });
+        gy.innerHTML = "<style>" + CSS + '</style><div class="m" role="menu"></div>';
+        ["mousedown", "pointerdown"].forEach(t => menu.addEventListener(t, csVedett(e => { e.stopPropagation(); }, "taskaszuro:menü")));
+        gy.addEventListener("click", csVedett(e => {
+            e.stopPropagation();
+            const x = e.target.closest ? e.target.closest("[data-m]") : null;
+            if (!x) return;
+            const m = x.getAttribute("data-m"), a = allas();
+            if (m === "mind" || m === "csak" || m === "nem") a.szett = m;
+            else if (m === "alap" || m === "sok") a.sok = m === "sok";
+            else { a.szett = "mind"; a.sok = false; }
+            K.ir(kulcs(), a);
+            ujra(); allit(); menuRajz();
+        }, "taskaszuro:választás"));
+        g.parentNode.appendChild(menu);
+        menuRajz(); menuHely(g);
+        document.addEventListener("pointerdown", csVedett(kivul, "taskaszuro:pointerdown"), true);
+        document.addEventListener("keydown", csVedett(billentyu, "taskaszuro:keydown"), true);
+    }
+    function zar() {
+        document.removeEventListener("pointerdown", csVedett(kivul, "taskaszuro:pointerdown"), true);
+        document.removeEventListener("keydown", csVedett(billentyu, "taskaszuro:keydown"), true);
+        if (menu) { menu.remove(); menu = null; }
+    }
+    let ido = null;
+    function kor() { gombKi(); if (menu) { const k = mostani() || ""; if (menu.getAttribute("data-kat") !== k) { menu.setAttribute("data-kat", k); menuRajz(); } } }
+    function frissit() {
+        if (K.be("tszuro")) { if (!ido) ido = K.figyel(kor, 5000); kor(); return; }
+        if (ido) { ido(); ido = null; }
+        zar();
+        document.querySelectorAll("." + GOMB).forEach(e => e.remove());
+        if (hat(mostani())) { try { ujra(); } catch (e) { K.hiba("táska szűrés vissza", e); } }
+    }
+    return { frissit, get proba() { return { allas, mostani }; } };
+}
+csBovit({
+    k: "elad", alap: false, utan: "tszuro",
+    sor: { k: "elad", cim: "Eladásnál Mind és Mind −1 gomb", sz: "A bolti eladás darabszám-ablakában két kis gomb: az egyik beírja az összes darabot, a másik egyet meghagy.", info: "Csak beírja a számot, az eladást az „Igen” gombbal te indítod. Kérést nem küld. A „Mind” ugyanaz, mint a játék saját „max” felirata, csak az rejtve van, amíg a darabszám fölé nem viszed az egeret." },
+    modul: () => eladModul()
+});
+let ELA = null;
+function eladModul() { if (!ELA) ELA = modulEladasMind(K); return ELA; }
+function modulEladasMind(K) {
+    const W = K.W;
+    const OSZT = K.PREFIX + "-elad";
+    const szam = e => { const t = String(e && e.textContent || "").replace(/\D/g, ""); return t ? Number(t) : NaN; };
+    function gombok(d) {
+        const l = [...d.querySelectorAll(".tw2gui_button")], nev = n => l.filter(b => b.textContent.trim() === n), i = nev("Igen"), n = nev("Nem");
+        return i.length === 1 && n.length === 1 ? { igen: i[0], nem: n[0] } : null;
+    }
+    function adat(d) {
+        const s = d.querySelector(".item_sell"), mezo = s && s.querySelector("input.manual_input"), max = s ? szam(s.querySelector(".input_max_value")) : NaN, gb = gombok(d);
+        if (!mezo || !(max >= 1) || !gb) return null;
+        return { mezo, max, ar: szam(s.querySelector(".single_price")), ossz: s.querySelector(".sell_total"), arEl: s.querySelector(".single_price"), le: s.querySelector(".butMinus"), kep: s.querySelector(".item") };
+    }
+    function beir(d, hagy) {
+        const a = adat(d), n = a ? a.max - hagy : 0;
+        if (!a || n < 1) return;
+        const atvette = () => Number(String(a.mezo.value).replace(/\D/g, "")) === n && (!(a.ar > 0) || szam(a.ossz) === a.ar * n);
+        a.mezo.focus();
+        a.mezo.value = String(n);
+        a.mezo.blur();
+        if (!atvette()) { a.mezo.value = String(n); a.mezo.dispatchEvent(new FocusEvent("blur")); }
+        if (!atvette()) { try { new W.UserMessage("A játék nem vette át a darabszámot. Írd be kézzel.", W.UserMessage.TYPE_HINT).show(); } catch (e) {  } }
+    }
+    const ARANY = 0.8, RES_BAL = 4, RES_JOBB = 8, SZEGELY = 20;
+    const szovegDoboz = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+    function hely(d, par) {
+        const a = adat(d), sz = par[0].e.offsetParent;
+        if (!a || !sz) return;
+        const s = sz.getBoundingClientRect(), m = a.mezo.getBoundingClientRect(), le = (a.le || a.mezo).getBoundingClientRect(), dr = d.getBoundingClientRect();
+        if (!m.height) return;
+        const bal = a.kep ? a.kep.getBoundingClientRect().right + 2 : dr.left + SZEGELY, jobb = dr.right - SZEGELY, arJ = a.arEl ? szovegDoboz(a.arEl).right : m.right;
+        par.forEach((p, k) => {
+            const cim = p.e.querySelector(".textart_title"), irt = cim && cim.textContent === p.teljes;
+            if (irt) p.szel = p.e.getBoundingClientRect().width;
+            const fer = k ? arJ + RES_JOBB + p.szel <= jobb : le.left - RES_BAL - p.szel >= bal, kell = fer ? p.teljes : p.rovid;
+            if (cim && cim.textContent !== kell) cim.textContent = kell;
+            const r = p.e.getBoundingClientRect();
+            const l = Math.round((k ? arJ + RES_JOBB : le.left - RES_BAL - r.width) - s.left - sz.clientLeft) + "px", t = Math.round(m.top + m.height / 2 - r.height / 2 - s.top - sz.clientTop) + "px";
+            if (p.e.style.left !== l) p.e.style.left = l;
+            if (p.e.style.top !== t) p.e.style.top = t;
+        });
+    }
+    const parok = new WeakMap();
+    function gomb(d, rovid, db, hagy, bub) {
+        const teljes = rovid + " (" + db + ")", x = new W.west.gui.Button(teljes, csVedett(() => beir(d, hagy), "eladasmind:gomb")).getMainDiv(), e = x && x.jquery ? x[0] : x;
+        e.classList.add(OSZT);
+        Object.assign(e.style, { position: "absolute", zIndex: "10", margin: "0", left: "0", top: "0", bottom: "auto", whiteSpace: "nowrap", transform: "scale(" + ARANY + ")", transformOrigin: "0 0" });
+        e.style.setProperty("min-width", "0", "important");
+        e.style.setProperty("width", "auto", "important");
+        e.addEventListener("mousedown", csVedett(ev => { ev.preventDefault(); ev.stopPropagation(); }, "eladasmind:mousedown"));
+        try { W.jQuery(e).addMousePopup(bub); } catch (y) { e.title = bub; }
+        d.appendChild(e);
+        return { e, teljes, rovid, szel: 0 };
+    }
+    function kor() {
+        if (!K.be("elad")) return;
+        document.querySelectorAll(".tw2gui_dialog .item_sell").forEach(s => {
+            const d = s.closest(".tw2gui_dialog"), megvan = parok.get(d);
+            if (megvan && megvan[0].e.isConnected) { hely(d, megvan); return; }
+            const a = adat(d);
+            if (!a || !W.west || !W.west.gui || typeof W.west.gui.Button !== "function") return;
+            const par = [gomb(d, "Mind", a.max, 0, a.max > 1 ? "Beírja mind a " + a.max + " darabot" : "Csak 1 darab van")];
+            if (a.max > 1) par.push(gomb(d, "Mind \u22121", a.max - 1, 1, "Beír " + (a.max - 1) + " darabot, 1 megmarad"));
+            parok.set(d, par);
+            hely(d, par);
+        });
+    }
+    let kotve = false, ido = null;
+    function frissit() {
+        if (K.be("elad")) {
+            if (!kotve) { kotve = true; csFigyAzonnal(kor); }
+            if (!ido) ido = K.figyel(kor, 5000);
+            kor();
+            return;
+        }
+        if (ido) { ido(); ido = null; }
+        document.querySelectorAll("." + OSZT).forEach(e => { const d = e.closest(".tw2gui_dialog"); if (d) parok.delete(d); e.remove(); });
+    }
+    return { frissit };
+}
 function modulProfilBonusz(K) {
     const W = K.W;
     const JEL = "__smczProfilBonusz" + (K.TESZT ? "Teszt" : "");
@@ -21915,7 +22268,7 @@ const RECEPT_TEKERCS = {
         const jobbSzo = kesz ? `<span class="ok">megvan</span>` : `<span class="hi">hi\u00E1nyzik ${node.hianyzo}</span>`;
         const kep = targyIkon(node.id);
         const kepH = kep
-            ? `<img class="kep${node.vanMunka ? " huzhato" : ""}"${node.vanMunka ? ` data-bubid="${esc(node.id)}"` : ""} src="${esc(kep)}" alt="">`
+            ? `<img class="kep${node.vanMunka ? " huzhato" : ""}"${node.vanMunka ? ` data-bubid="${esc(node.id)}"` : ""} data-masol="${esc(String(node.id))}" src="${esc(kep)}" alt="">`
             : `<span class="kep"></span>`;
         let also = "";
         const sajatJel = gyoker && gyoker.masProf ? "a te mesters\u00E9ged" : "gy\u00E1rthat\u00F3";
@@ -23326,9 +23679,17 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
 .gyjelh{ font-size:10.5px; padding:0 6px; border-radius:999px; background:rgba(168,58,32,.14); color:var(--rust); font-weight:600; white-space:nowrap }
 
 .mkfej2, .mksor{ display:grid; align-items:center; gap:6px;
-  grid-template-columns:30px minmax(0,1fr) 44px 60px 62px 48px 150px }
+  grid-template-columns:30px minmax(0,1fr) 32px 44px 60px 60px 50px 46px 132px }
 .mksor .mnalam{ text-align:right; white-space:nowrap }
 .mksor .mnalam.van{ color:var(--green); font-weight:700 }
+.mksor .mnalam.nincs{ color:var(--rust) }
+.mksor .mkdb{ font-weight:600 }
+:host([data-tema="pult"]) .ksor2.mksor.mkok{ box-shadow:inset 3px 0 0 var(--green) }
+:host([data-tema="pult"]) .ksor2.mksor.mkok:not(.valasztott):not(:hover){ background:rgba(74,120,48,.14) }
+[data-iid]:not(.jikon), [data-masol]{ cursor:pointer }
+.bsor .kep.huzhato[data-masol]{ cursor:pointer }
+.masolt{ position:absolute; z-index:62; pointer-events:none; background:#2b2119; color:#f3ebdd;
+  font:11px/1.2 Arial,Verdana,sans-serif; padding:4px 8px; border-radius:5px; white-space:nowrap }
 .fsor .fkerjel, .lsor .fkerjel{ font-size:10.5px; padding:0 6px; margin-left:5px; border-radius:999px;
   background:rgba(47,102,144,.14); color:var(--vart2); font-weight:600; white-space:nowrap }
 :host([data-tema="pult"]) .mjel{top:2px}
@@ -23373,6 +23734,8 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
 .krsav{ padding-left:12px; margin:0 0 8px }
 .krsav-cim{ font-weight:700; margin:0 0 8px; display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; color:var(--ink) }
 .krsav-cim .halvany{ font-weight:400 }
+.krsav-cim{ align-items:center }
+.krsav-cim img, .krsav-cim .kikon{ width:28px; height:28px; flex:0 0 28px; object-fit:contain; display:block }
 .krpenz{ display:block; font-size:11px; color:var(--dim); margin-top:2px }
 .krpenz:empty{ display:none }
 .nezetsor.nsflex{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
@@ -23508,6 +23871,58 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
             targyBubAktiv = kulcs;
         } catch (e) { targyBubAktiv = null; }
     }
+    let masoltElem = null, masoltOra = 0;
+    function vagolapraPult(txt) {
+        return new Promise(kesz => {
+            const tartalek = () => {
+                let ok = false;
+                try {
+                    const ta = document.createElement("textarea");
+                    ta.value = txt;
+                    ta.setAttribute("readonly", "");
+                    ta.style.cssText = "position:fixed;top:-1000px;left:-1000px;opacity:0";
+                    gyoker.appendChild(ta);
+                    ta.select();
+                    ta.setSelectionRange(0, txt.length);
+                    ok = document.execCommand("copy");
+                    ta.remove();
+                } catch (e) { ok = false; }
+                kesz(ok);
+            };
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText)
+                    navigator.clipboard.writeText(txt).then(csVedett(() => kesz(true), "kereskedopult:then"), tartalek);
+                else tartalek();
+            } catch (e) { tartalek(); }
+        });
+    }
+    function masoltMutat(hely, szoveg) {
+        if (!host || !gyoker) return;
+        if (!masoltElem || !masoltElem.isConnected) {
+            masoltElem = document.createElement("div");
+            masoltElem.className = "masolt";
+            masoltElem.setAttribute("role", "status");
+            gyoker.appendChild(masoltElem);
+        }
+        masoltElem.textContent = szoveg;
+        const kr = host.getBoundingClientRect();
+        masoltElem.style.left = (hely.right - kr.left + 4) + "px";
+        masoltElem.style.top = (hely.top - kr.top + Math.max(0, (hely.height - masoltElem.offsetHeight) / 2)) + "px";
+        clearTimeout(masoltOra);
+        masoltOra = setTimeout(() => { if (masoltElem) masoltElem.remove(); masoltElem = null; }, 1100);
+    }
+    function ikonMasol(e) {
+        const el = e.target && e.target.closest && e.target.closest("[data-iid],[data-masol]");
+        if (!el || el.closest("[data-krjav]")) return;
+        const id = el.getAttribute("data-iid") || el.getAttribute("data-masol");
+        if (!/^\d+$/.test(id || "")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const hely = el.getBoundingClientRect();
+        targyBubLe();
+        munkaBubRejt();
+        vagolapraPult("[item=" + id + "]").then(csVedett(jo => masoltMutat(hely, jo ? "M\u00E1solva" : "Nem siker\u00FClt m\u00E1solni"), "kereskedopult:then"));
+    }
     let arBubElem = null;
     function piacPenzKiiras(v) {
         return Number(v) > 0 ? "$" + Math.round(Number(v)).toLocaleString("hu-HU") : "-";
@@ -23571,7 +23986,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
         const kep = targyIkon(id);
         const c = osztaly ? ` class="${esc(osztaly)}"` : "";
         return kep
-            ? `<img${c} src="${esc(kep)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
+            ? `<img${c} data-masol="${esc(String(id))}" src="${esc(kep)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
             : `<i${c} aria-hidden="true"></i>`;
     }
     function itemSorHTML(f, elosztas, terv) {
@@ -23641,7 +24056,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
         else gomb = `<button class="gomb gyart" disabled title="Nincs munka ehhez a term\u00E9khez">gy\u00E1rtott</button>`;
         const nevMezo = `<div class="nev"><span class="itemArNev" data-piac-info="${esc(f.id)}" tabindex="0">${esc(nev)}</span></div>`;
         const kepH = kep
-            ? `<img class="kep${a.vanMunka ? " huzhato" : ""}"${a.vanMunka ? ` data-bubid="${esc(f.id)}"` : ""} src="${esc(kep)}" onerror="this.style.visibility='hidden'" alt="">`
+            ? `<img class="kep${a.vanMunka ? " huzhato" : ""}"${a.vanMunka ? ` data-bubid="${esc(f.id)}"` : ""} data-masol="${esc(String(f.id))}" src="${esc(kep)}" onerror="this.style.visibility='hidden'" alt="">`
             : `<span class="kep${a.vanMunka ? " huzhato" : ""}"${a.vanMunka ? ` data-bubid="${esc(f.id)}"` : ""}></span>`;
         const sorOsztaly = a.piacon ? "piacon" : (a.kesz ? "kesz" : (!a.vanMunka ? "gyartott" : "dolgozik"));
         const keszletMagyarazat = a.kozos && ismert
@@ -23927,7 +24342,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
     const LAP_RECEPT_MAX = 30;
     const LAP_VALTOZAT_MAX = 4;
     const LAP_FORRAS_MAX = 12;
-    const LAP_RENDEZ = { nev: "article", azonnal: "buynow", licit: "bid", ajanlat: "bid",
+    const LAP_RENDEZ = { nev: "article", egyseg: "buynow", azonnal: "buynow", licit: "bid", ajanlat: "bid",
                          lejar: "timeto", elado: "vendor", kero: "vendor", hely: "distance" };
     const LAP_RENDEZ_CIMKE = { nev: "név", azonnal: "azonnali ár", licit: "licit", ajanlat: "ajánlat",
                                lejar: "lejárat", elado: "eladó", kero: "kérő", hely: "távolság",
@@ -23964,6 +24379,11 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
         } catch (e) {  }
         if (!db.size) return [nyers];
         return [...db.entries()].sort((a, b) => b[1] - a[1]).slice(0, LAP_VALTOZAT_MAX).map(x => x[0]);
+    }
+    function lapEgysegAr(s) {
+        if (s.max_price == null) return null;
+        const v = Number(s.max_price) / Math.max(1, Number(s.item_count) || 1);
+        return isFinite(v) ? v : null;
     }
     function lapParam(f, oldal, nav, cfg, kerdes) {
         const r = kerdes.rendez && LAP_RENDEZ[kerdes.rendez];
@@ -24006,6 +24426,10 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
             L.forrasok = [];
             valt.forEach(p => tip.forEach(t => L.forrasok.push({ pattern: p, type: t, next: true })));
             L.osszes = !!(cfg.osszesE && cfg.osszesE(L.kerdes));
+            if (!L.osszes && L.kerdes.rendez === "azonnal") {
+                L.kerdes.rendez = "egyseg";
+                cfg.nezet().rendez = "egyseg";
+            }
             mod = "eleje";
         }
         let cel;
@@ -24046,7 +24470,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
             if (futas !== L.futas) return;
             let sorok = ujak;
             if (!L.osszes && cel.length > 1) {
-                const k = L.kerdes.rendez || "azonnal";
+                const k = L.kerdes.rendez || "egyseg";
                 const ir = L.kerdes.rendez ? L.kerdes.irany : 1;
                 sorok = ujak.map((s, i) => ({ s, i, v: cfg.rendezoErtek(s, k) }))
                     .sort((a, b) => {
@@ -24141,7 +24565,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
             const rk = nz.rendez ? LAP_RENDEZ_CIMKE[nz.rendez] + (nz.irany < 0 ? " ↓" : " ↑") : "szint ↑";
             return `${mes ? mes + " receptjei" : "Receptek"}${k.kereses ? ` („${L.minta.join(" / ")}”)` : ""}: ${n} ${fn}, ${L.oldalak} oldal${L.csonka ? ", NEM teljes" : ""} · rendezés: ${rk} · ${L.keresDb} kérés · ${lapMikor(L)}`;
         }
-        const rk = k.rendez ? LAP_RENDEZ_CIMKE[k.rendez] + (k.irany < 0 ? " ↓" : " ↑") : "azonnali ár ↑";
+        const rk = k.rendez ? LAP_RENDEZ_CIMKE[k.rendez] + (k.irany < 0 ? " ↓" : " ↑") : "egységár ↑";
         let eleje;
         if (k.kereses) eleje = `„${L.minta.join(" / ")}” keresés: ${L.oldal}. oldal, ${db}`;
         else if (k.kat === "viselet") eleje = `Viselet: ${lapTipusok("viselet").length} típus ${L.oldal}. oldala, ${db}`;
@@ -24274,7 +24698,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
         nezet: () => kinalatNezet,
         kitol: () => beall.kitolKin,
         osszesE: k => k.kat === "recept" && !!k.mes,
-        rendezoErtek: (s, k) => kinalatRendezoErtek(s, k),
+        rendezoErtek: (s, k) => k === "egyseg" ? lapEgysegAr(s) : kinalatRendezoErtek(s, k),
         kiir: () => {
             kinalatKiir();
             const g = gyoker && gyoker.querySelector("[data-kinalat-friss]");
@@ -24331,6 +24755,10 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
     }
     function kinalatSzam(v) {
         return v != null && isFinite(v) ? Math.round(v).toLocaleString("hu-HU") : "-";
+    }
+    function egysegSzam(v) {
+        if (v == null || !isFinite(v) || v >= 1000 || Number.isInteger(v)) return kinalatSzam(v);
+        return v.toLocaleString("hu-HU", { maximumFractionDigits: 1 });
     }
     function kinalatIdo(mp) {
         if (mp == null) return "-";
@@ -24423,7 +24851,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
     }
     function kinalatFejlecHTML() {
         const gomb = o => {
-            if (o.kulcs === "egyseg" && !kinalat.osszes) return `<span class="krend jobb krendki">${o.cimke}</span>`;
+            if (o.kulcs === "azonnal" && !kinalat.osszes) return `<span class="krend jobb krendki">${o.cimke}</span>`;
             const a = kinalatNezet.rendez === o.kulcs;
             const nyil = a ? (kinalatNezet.irany > 0 ? " \u25B2" : " \u25BC") : "";
             return `<button type="button" class="krend${o.jobb ? " jobb" : ""}${a ? " aktiv" : ""}"
@@ -24870,8 +25298,10 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
                            valasztott: null, uzenet: "", uzenetHiba: false };
     const KERELEM_OSZLOPOK = [
         { kulcs: "nev", cimke: "T\u00E1rgy", jobb: false },
+        { kulcs: "db", cimke: "K\u00E9r", jobb: true },
         { kulcs: "nalam", cimke: "N\u00E1lam", jobb: true },
-        { kulcs: "azonnal", cimke: "Azonnal", jobb: true },
+        { kulcs: "egyseg", cimke: "Egys\u00E9g\u00E1r", jobb: true },
+        { kulcs: "azonnal", cimke: "\u00D6sszesen", jobb: true },
         { kulcs: "ajanlat", cimke: "Aj\u00E1nlat", jobb: true },
         { kulcs: "lejar", cimke: "Lej\u00E1r", jobb: true },
         { kulcs: "kero", cimke: "K\u00E9r\u0151", jobb: false, csoport: "nevhely" },
@@ -24939,8 +25369,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
     function kerelemRendezoErtek(s, kulcs) {
         switch (kulcs) {
             case "nev": return piacNormal(targyNev(s.item_id));
-            case "nalam": return kerelemNalam(s);
-            case "azonnal": return s.max_price != null ? Number(s.max_price) : null;
+            case "egyseg": return lapEgysegAr(s);
             case "ajanlat": return kerelemAjanlat(s) != null ? kerelemAjanlat(s) : (s.auction_price != null ? Number(s.auction_price) : null);
             case "lejar": return Number(s.auction_end_date);
             case "kero": return piacNormal(s.seller_name || "");
@@ -24959,13 +25388,17 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
         const ajanlat = kerelemAjanlat(s);
         const id = esc(String(s.market_offer_id));
         const sajat = sajatJatekosE(s.seller_player_id);
+        const eleg = kerelemEleg(s);
+        const jel = sajat || nalam == null ? "" : (eleg ? " mkok" : " mknem");
         return `
-          <div class="ksor2 mksor${sajat ? " mksajat" : ""}${kerelemNezet.valasztott === String(s.market_offer_id) ? " valasztott" : ""}" data-mkid="${id}"${sajat ? ` title="${KER_SAJAT_CIM}"` : ""}>
+          <div class="ksor2 mksor${sajat ? " mksajat" : ""}${jel}${kerelemNezet.valasztott === String(s.market_offer_id) ? " valasztott" : ""}" data-mkid="${id}"${sajat ? ` title="${KER_SAJAT_CIM}"` : ""}>
             ${targyBubIkonHTML(s.item_id, targyIkon(s.item_id))}
-            ${nevCellaHTML(`<span class="knn">${esc(targyNev(s.item_id))}</span>${db > 1 ? `<span class="kdb">&times;${db}</span>` : ""}`,
+            ${nevCellaHTML(`<span class="knn">${esc(targyNev(s.item_id))}</span>`,
                 (sajat ? `<span class="kjog kjsaj">saj\u00E1t</span>` : "") + jogJelHTML(s, "k\u00E9r\u00E9s"))}
-            <div class="mnalam${kerelemEleg(s) && !sajat ? " van" : " halvany"}">${nalam == null ? "?" : kinalatSzam(nalam)}</div>
-            <div class="jobb kazon">${kinalatSzam(s.max_price)}</div>
+            <div class="jobb mkdb">${kinalatSzam(db)}</div>
+            <div class="mnalam${jel === " mkok" ? " van" : jel === " mknem" ? " nincs" : " halvany"}">${sajat ? "-" : nalam == null ? "?" : kinalatSzam(nalam) + (eleg ? " \u2713" : " \u2717")}</div>
+            <div class="jobb kazon">${egysegSzam(lapEgysegAr(s))}</div>
+            <div class="jobb">${kinalatSzam(s.max_price)}</div>
             <div class="jobb${ajanlat == null ? " halvany" : (s.is_highest_bidder ? " kvez" : " klic")}"${s.is_highest_bidder ? ' title="A te aj\u00E1nlatod a legjobb"' : (ajanlat == null ? ' title="Fels\u0151 \u00E1r"' : "")}>${s.is_highest_bidder ? "&#9733; " : ""}${kinalatSzam(ajanlat != null ? ajanlat : s.auction_price)}</div>
             <div class="jobb">${esc(kinalatIdo(kerelemHatra(s)))}</div>
             <div class="khely"><span>${megjJelHTML(megj)}${sajat ? "te" : jatekosLinkHTML(s.seller_name, s.seller_player_id)}</span>
@@ -24975,7 +25408,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
     const KER_SAJAT_CIM = "A saj\u00E1t k\u00E9r\u00E9sed. A V\u00E9tel / K\u00E9r\u00E9seim n\u00E9zetben kezeled.";
     function kerelemFejlecHTML() {
         const gomb = o => {
-            if (o.kulcs === "nalam") return `<span class="krend jobb krendki">${o.cimke}</span>`;
+            if (o.kulcs === "nalam" || o.kulcs === "db" || o.kulcs === "azonnal") return `<span class="krend jobb krendki">${o.cimke}</span>`;
             const a = kerelemNezet.rendez === o.kulcs;
             const nyil = a ? (kerelemNezet.irany > 0 ? " \u25B2" : " \u25BC") : "";
             return `<button type="button" class="krend${o.jobb ? " jobb" : ""}${a ? " aktiv" : ""}"
@@ -25853,7 +26286,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
         const napok = kerNapok();
         return `
           <div class="kvsav esav krsav" id="kerSav">
-            <div class="krsav-cim">${esc(targyNev(id))} <span class="halvany">Táskádban: ${kinalatSzam(taska)} db${min > 0 ? ` · a játék minimuma ${kinalatSzam(min)} $/db` : ""}</span></div>
+            <div class="krsav-cim">${targyBubIkonHTML(id, targyIkon(id))}${esc(targyNev(id))} <span class="halvany">Táskádban: ${kinalatSzam(taska)} db${min > 0 ? ` · a játék minimuma ${kinalatSzam(min)} $/db` : ""}</span></div>
             <div class="emezok">
               <span class="emz">Legnagyobb licit <input id="krLicit" inputmode="numeric" autocomplete="off" aria-label="Legnagyobb licit" value="${esc(m.licit)}"${phSz}> ${`<span class="edollar" data-krdollar="krLicit" title="A halvány szám beírása">$</span>`}</span>
               <span class="emz">Azonnali vételár <input id="krAzonnali" inputmode="numeric" autocomplete="off" aria-label="Azonnali vételár" value="${esc(m.azonnali)}"${phSz}> ${`<span class="edollar" data-krdollar="krAzonnali" title="A halvány szám beírása">$</span>`}</span>
@@ -28721,6 +29154,7 @@ button,input{ font-family:inherit; color:inherit; font-size:inherit }
         }, "kereskedopult:focusout"));
         gyoker.addEventListener("scroll", csVedett(munkaBubRejt, "kereskedopult:scroll"), true);
         gyoker.addEventListener("scroll", csVedett(piacArBubRejt, "kereskedopult:scroll"), true);
+        gyoker.addEventListener("click", csVedett(ikonMasol, "kereskedopult:click"), true);
         gyoker.addEventListener("pointermove", csVedett(e => { egerX = e.clientX; egerY = e.clientY; }, "kereskedopult:pointermove"));
         host.addEventListener("pointerleave", csVedett(() => { egerX = null; egerY = null; }, "kereskedopult:pointerleave"));
         gyoker.addEventListener("pointerover", csVedett(e => {
