@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.7.1
+// @version      1.0.7.2
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -58,7 +58,7 @@ function csHallgat(cel, tipus, fn, opt) {
     try { cel.addEventListener(tipus, v, opt); } catch (e) { csBelsoHiba("figyelő-felvétel " + tipus, e); }
     return () => { try { cel.removeEventListener(tipus, v, opt); } catch (e) {  } };
 }
-const CS_VERZIO = "1.0.7.1";
+const CS_VERZIO = "1.0.7.2";
 const CS_EPITES = "";
 const CS_TESZT = !!CS_EPITES;
 const CS_PREFIX = "smcz-csomag" + (CS_TESZT ? "-teszt" : "");
@@ -70,7 +70,8 @@ const CS_FRISS_META_URL = "https://kiszamolja.github.io/the-west-kalkulator-inve
 const CS_FRISS_META = CS_PREFIX + "-frissites-meta";
 const CS_FRISS_TARTALEK = CS_PREFIX + "-frissites-tartalek-nap";
 const CS_VALTOZASOK = [
-    "Hiányzó XP: új „15 mp-es munkák” fül a Tapasztalat ablakban. Naponta és az elmúlt 7 napra összesítve mutatja a munkák számát, az XP-t, a pénzt és a talált tárgyakat az értékükkel. A tárgy ikonjára kattintva másolhatod az azonosítóját. A számolás a frissítéstől indul."
+    "Hiányzó XP: új „15 mp-es munkák” fül a Tapasztalat ablakban. Naponta és az elmúlt 7 napra összesítve mutatja a munkák számát, az XP-t, a pénzt és a talált tárgyakat az értékükkel. A tárgy ikonjára kattintva másolhatod az azonosítóját. A számolás a frissítéstől indul.",
+    "Jó tudni: a „15 mp-es munkák” számai eszközönként tárolódnak. Ha egy nap több eszközről is játszol, mindegyik csak a rajta befejeződött munkákat mutatja, a kettő nem adódik össze."
 ];
 const csEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 function csOlvas(k, alap) { try { const v = JSON.parse(GM_getValue(k, "null")); return v == null ? alap : v; } catch (e) { return alap; } }
@@ -3580,7 +3581,7 @@ button.xik{ cursor:pointer }
   <div data-k="info"></div>
 </div>
 <div class="dob"><h4>Elmúlt napok</h4><div data-k="hist"></div></div></div>
-<div data-k="ful-m" hidden><div class="dob"><div data-k="het"></div><div class="halv xmegj">A zárt játéknál befejeződött munkák kimaradnak.</div></div><div class="xgorg" data-k="hgorg"><div class="dob" data-k="htargy"></div></div></div>
+<div data-k="ful-m" hidden><div class="dob"><div data-k="het"></div><div class="halv xmegj">Eszközönként számol, a zárt játéknál befejeződött munkák kimaradnak.</div></div><div class="xgorg" data-k="hgorg"><div class="dob" data-k="htargy"></div></div></div>
 <div class="also"><span title="Az a nap számít, amikor a játékot megnyitod.">Kérés nélkül, a saját mentésből.</span><span class="alairas">Crafted with <span class="sziv">♥</span> by smcZ</span></div>`;
     let xpAblak = null, celMod = "napi";
     const XP_IKON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="display:block"><circle cx="12" cy="12" r="10" fill="#d5a13a"/><text x="12" y="16" text-anchor="middle" font-family="Arial" font-weight="700" font-size="9" fill="#2f261d">XP</text></svg>';
