@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.7
+// @version      1.0.7.1
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -58,7 +58,7 @@ function csHallgat(cel, tipus, fn, opt) {
     try { cel.addEventListener(tipus, v, opt); } catch (e) { csBelsoHiba("figyelő-felvétel " + tipus, e); }
     return () => { try { cel.removeEventListener(tipus, v, opt); } catch (e) {  } };
 }
-const CS_VERZIO = "1.0.7";
+const CS_VERZIO = "1.0.7.1";
 const CS_EPITES = "";
 const CS_TESZT = !!CS_EPITES;
 const CS_PREFIX = "smcz-csomag" + (CS_TESZT ? "-teszt" : "");
@@ -3281,6 +3281,7 @@ function modulFelsoSav(K) {
         return { mod: "napi", szerz: maSzerzett(), cel: t.ertek };
     }
     let MKULCS = null, xm = null, lapSzamol = null, jelKezd = false, xful = "o", xnap = "ma", xrend = { k: "er", i: -1 };
+    let xnyit = new Set();
     const latott = new WeakSet();
     const NAPRE = /^\d{4}-\d\d-\d\d$/;
     const nemNeg = v => { const n = Number(v); return isFinite(n) && n > 0 ? n : 0; };
@@ -3422,17 +3423,20 @@ function modulFelsoSav(K) {
     }
     const mDb = o => Object.keys(o.t).reduce((a, kk) => a + o.t[kk], 0);
     const mErtek = o => Object.keys(o.t).reduce((a, kk) => a + o.t[kk] * (targyAdat(kk).ar || 0), 0);
-    function targyLista(o) {
+    function targyLista(o, cim) {
+        const fej = gomb => "<h4" + (gomb ? ' class="xfj"' : "") + "><span>" + cim + "</span>" + gomb + "</h4>";
         const l = Object.keys(o.t).map(kk => { const a = targyAdat(kk); a.db = o.t[kk]; a.er = a.ar == null ? null : a.ar * a.db; return a; });
-        if (!l.length) return '<div class="halv">Nincs talált tárgy.</div>';
-        const fejl = (kk, n) => '<th aria-sort="' + (xrend.k === kk ? (xrend.i < 0 ? "descending" : "ascending") : "none") + '"><button type="button" class="xrend" data-xrend="' + kk + '">' + n + (xrend.k === kk ? (xrend.i < 0 ? " ▼" : " ▲") : "") + "</button></th>";
-        let h = '<table class="nt tt"><tr><th></th><th class="b">Tárgy</th>' + fejl("db", "Darab") + "<th>Eladási ár</th>" + fejl("er", "Összesen") + "</tr>";
+        if (!l.length) return fej("") + '<div class="halv">Nincs talált tárgy.</div>';
+        const vanNyitva = l.some(x => xnyit.has(x.tip));
+        const fejl = (kk, n) => !vanNyitva ? "<th>" + n + "</th>" : '<th aria-sort="' + (xrend.k === kk ? (xrend.i < 0 ? "descending" : "ascending") : "none") + '"><button type="button" class="xrend" data-xrend="' + kk + '">' + n + (xrend.k === kk ? (xrend.i < 0 ? " ▼" : " ▲") : "") + "</button></th>";
+        let h = fej('<span class="xmind"><button type="button" data-xmind="1">Mind nyit</button><button type="button" data-xmind="0"' + (vanNyitva ? "" : " disabled") + ">Mind zár</button></span>") + '<table class="nt tt"><tr><th></th><th class="b">Tárgy</th>' + fejl("db", "Darab") + "<th>Eladási ár</th>" + fejl("er", "Összesen") + "</tr>";
         TIPUSOK.forEach(tp => {
             const cs = l.filter(x => x.tip === tp[0]);
             if (!cs.length) return;
             cs.sort((a, b) => ((a[xrend.k] || 0) - (b[xrend.k] || 0)) * xrend.i || a.nev.localeCompare(b.nev, "hu"));
-            h += '<tr class="cs"><td class="b" colspan="2">' + tp[1] + "</td><td>" + fmt(cs.reduce((a, x) => a + x.db, 0)) + " db</td><td></td><td>" + fmt(cs.reduce((a, x) => a + (x.er || 0), 0)) + " $</td></tr>";
-            cs.forEach(x => {
+            const ny = xnyit.has(tp[0]);
+            h += '<tr class="cs" data-xcs="' + esc(tp[0]) + '"><td class="b" colspan="2"><button type="button" class="xcsg" aria-expanded="' + ny + '"><i aria-hidden="true">' + (ny ? "▾" : "▸") + "</i>" + tp[1] + "</button></td><td>" + fmt(cs.reduce((a, x) => a + x.db, 0)) + " db</td><td></td><td>" + fmt(cs.reduce((a, x) => a + (x.er || 0), 0)) + " $</td></tr>";
+            if (ny) cs.forEach(x => {
                 const kp = x.kep ? '<img src="' + esc(kepCdn() + "/images/items/" + x.kep) + '" alt="" width="28" height="28">' : "";
                 h += '<tr><td class="b">' + (x.id ? '<button type="button" class="xik" data-xid="' + x.id + '" aria-label="' + esc(x.nev) + ': azonosító másolása">' + kp + "</button>" : '<span class="xik">' + kp + "</span>") + '</td><td class="b">' + esc(x.nev) + "</td><td>" + fmt(x.db) + "</td><td>" + (x.ar == null ? "-" : fmt(x.ar) + " $") + "</td><td>" + (x.er == null ? "-" : fmt(x.er) + " $") + "</td></tr>";
             });
@@ -3458,7 +3462,7 @@ function modulFelsoSav(K) {
         htmlIr("het", '<table class="nt"><tr><th class="b">Nap</th><th>Munka</th><th>XP</th><th>$</th><th>Tárgy</th><th>Tárgyak értéke</th></tr>' +
             napok.map((n, i) => sor(i ? n : "ma", i ? esc(napRovid(n)) : "Ma", xm.napok[n], "")).join("") + sor("7", "7 nap", het, "xsum") + "</table>");
         const v = xnap === "7" ? het : xm.napok[xnap === "ma" ? ma : xnap] || uresM();
-        htmlIr("htargy", "<h4>Talált tárgyak: " + (xnap === "7" ? "7 nap" : xnap === "ma" ? "ma" : esc(napRovid(xnap))) + "</h4>" + targyLista(v));
+        htmlIr("htargy", targyLista(v, "Talált tárgyak: " + (xnap === "7" ? "7 nap" : xnap === "ma" ? "ma" : esc(napRovid(xnap)))));
     }
     function xpMasol(b) {
         const txt = "[item=" + b.getAttribute("data-xid") + "]";
@@ -3488,13 +3492,17 @@ function modulFelsoSav(K) {
         } catch (e) { tartalek(); }
     }
     function xpMunkaKatt(t) {
-        const f = t.closest("[data-xful]"), r = t.closest("[data-xrend]"), n = t.closest("[data-xnap]"), i = t.closest("[data-xid]");
+        const f = t.closest("[data-xful]"), r = t.closest("[data-xrend]"), n = t.closest("[data-xnap]"), i = t.closest("[data-xid]"), c = t.closest("[data-xcs]"), a = t.closest("[data-xmind]");
         if (i) { xpMasol(i); return true; }
         if (f) xful = f.getAttribute("data-xful");
         else if (r) { const kk = r.getAttribute("data-xrend"); xrend = { k: kk, i: xrend.k === kk ? -xrend.i : -1 }; }
         else if (n) { xnap = n.getAttribute("data-xnap"); const g = k("hgorg"); if (g) g.scrollTop = 0; }
+        else if (a) xnyit = new Set(a.getAttribute("data-xmind") === "1" ? TIPUSOK.map(tp => tp[0]) : []);
+        else if (c) { const kk = c.getAttribute("data-xcs"); if (!xnyit.delete(kk)) xnyit.add(kk); }
         else return false;
+        const fok = c && gy().activeElement && c.contains(gy().activeElement);
         xpFrissit();
+        if (fok) { const uj = [...gy().querySelectorAll("[data-xcs]")].find(e => e.getAttribute("data-xcs") === c.getAttribute("data-xcs")); if (uj) uj.querySelector("button").focus({ preventScroll: true }); }
         return true;
     }
     const XP_CSS = `
@@ -3539,8 +3547,18 @@ button.xik{ cursor:pointer }
 .nt .kiv td{ background:rgba(92,138,52,.24) }
 .xnb{ border:0; background:none; font:inherit; color:inherit; cursor:pointer; padding:0 }
 .xmegj{ margin-top:5px }
-.xgorg{ max-height:min(48vh,460px); overflow-y:auto; scrollbar-color:#705020 #d7c6a1; scrollbar-width:thin; margin-bottom:8px }
-.xgorg .dob:last-child{ margin-bottom:0 }
+.xgorg{ box-sizing:border-box; max-height:min(460px,max(120px,calc(100vh - 475px))); overflow-y:auto; border:1px solid #8c6a37; scrollbar-color:#705020 #d7c6a1; scrollbar-width:thin; margin-bottom:8px }
+.xgorg .dob{ border:0; margin-bottom:0 }
+.tt th{ position:sticky; top:0; z-index:3; background:#ead9b0 }
+.tt .cs{ cursor:pointer }
+.tt .cs:hover td{ background:rgba(140,106,55,.34) }
+.xcsg{ border:0; background:none; font:inherit; color:inherit; cursor:pointer; padding:0 }
+.xcsg i{ display:inline-block; width:14px; font-style:normal }
+.xfj{ display:flex; justify-content:space-between; align-items:center }
+.xmind{ display:flex; gap:4px; height:0; align-items:center }
+.xmind button{ box-sizing:border-box; height:15px; margin:0; padding:0 7px; border:1px solid #2b1d10; border-radius:2px; background:#4a3018; color:#f3ebdd; font:10.5px/13px Arial,sans-serif; cursor:pointer }
+.xmind button:hover{ background:#6b4a28 }
+.xmind button[disabled]{ opacity:.45; cursor:default; background:#4a3018 }
 .stage > .szeg{ align-self:flex-start; width:max-content }
 .ok{ color:#2c6b1f; font-weight:700 }
 .also{ display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#51432d }
@@ -3569,7 +3587,7 @@ button.xik{ cursor:pointer }
     function xpAblakValt() {
         if (!xpAblak) {
             xpAblak = K.ablak({ id: "xp", cim: "Tapasztalat", szel: 500, ikon: XP_IKON, css: XP_CSS, html: XP_HTML,
-                epitve: xpKotesek, nyitaskor: () => { xful = "o"; xnap = "ma"; xpUrlap(); xpFrissit(); }, kattint: xpKattint });
+                epitve: xpKotesek, nyitaskor: () => { xful = "o"; xnap = "ma"; xnyit = new Set(); xpUrlap(); xpFrissit(); }, kattint: xpKattint });
         }
         if (!xpAblak.latszik()) xpAblak.valt(true);
         else if (xpAblak.elol()) xpAblak.valt(false);
