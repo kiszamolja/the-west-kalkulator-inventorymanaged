@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.6
+// @version      1.0.7
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -58,7 +58,7 @@ function csHallgat(cel, tipus, fn, opt) {
     try { cel.addEventListener(tipus, v, opt); } catch (e) { csBelsoHiba("figyelő-felvétel " + tipus, e); }
     return () => { try { cel.removeEventListener(tipus, v, opt); } catch (e) {  } };
 }
-const CS_VERZIO = "1.0.6";
+const CS_VERZIO = "1.0.7";
 const CS_EPITES = "";
 const CS_TESZT = !!CS_EPITES;
 const CS_PREFIX = "smcz-csomag" + (CS_TESZT ? "-teszt" : "");
@@ -70,9 +70,7 @@ const CS_FRISS_META_URL = "https://kiszamolja.github.io/the-west-kalkulator-inve
 const CS_FRISS_META = CS_PREFIX + "-frissites-meta";
 const CS_FRISS_TARTALEK = CS_PREFIX + "-frissites-tartalek-nap";
 const CS_VALTOZASOK = [
-    "Új kapcsoló: Szűrés és sorrend a felszerelésben. Tölcsér gomb a táska alján: csak szett, csak nem szett, és a legtöbb darab elöl, bármelyik kategóriában. Amíg be van kapcsolva a szűrés, a tölcsér zöld.",
-    "Új kapcsoló: Eladásnál Mind és Mind −1 gomb. A bolti eladás ablakában beírja az összes darabot, vagy egyet meghagy. Az eladást továbbra is az „Igen” gombbal te indítod.",
-    "Cset színezés: új színválasztó 137 színnel, a + és − gomb mellett."
+    "Hiányzó XP: új „15 mp-es munkák” fül a Tapasztalat ablakban. Naponta és az elmúlt 7 napra összesítve mutatja a munkák számát, az XP-t, a pénzt és a talált tárgyakat az értékükkel. A tárgy ikonjára kattintva másolhatod az azonosítóját. A számolás a frissítéstől indul."
 ];
 const csEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 function csOlvas(k, alap) { try { const v = JSON.parse(GM_getValue(k, "null")); return v == null ? alap : v; } catch (e) { return alap; } }
@@ -201,7 +199,7 @@ const CS_SOROK = [
     { k: "esKap", szulo: "es", cim: "Követett eredmények kapszula", sz: "Lebegő, húzható kis doboz a követett eredményekkel (legfeljebb 5), a panel nélkül is látszik. A követést az eredmény Részleteiben az ikon sarkában lévő ☆ csillaggal kapcsolod." },
     { csop: "Felső sáv" },
     { k: "kotveny", cim: "Kötvények a borítékokban", sz: "A borítékok kötvényei zölden a kötvény mező mellett; rámutatva borítékonként." },
-    { k: "xp", cim: "Hiányzó XP", sz: "Új mező az érme bal oldalán; kattintásra XP ablak (mai XP, elmúlt napok, XP-cél). Keskeny ablakban nem látszik." },
+    { k: "xp", cim: "Hiányzó XP", sz: "Új mező az érme bal oldalán; kattintásra XP ablak (mai XP, elmúlt napok, XP-cél, a 15 mp-es munkák pénze és tárgyai). Keskeny ablakban nem látszik." },
     { k: "et", cim: "Eseménytárgy-jelző", sz: "Az esemény időzáras tárgyai a felső sáv alatt; a kijelölt tárgyakról szól, amikor újra használhatók.", extra: true },
     { csop: "Párbaj" },
     { k: "figy", cim: "Figyelmeztetés párbaj előtt, ha készpénz van nálad", sz: "Játékos és bandita elleni párbajnál is; „Párbaj mégsem”: semmi nem indul el, energia sem fogy.", info: "Ha egy másik script is figyelmeztet, két ablak is felugorhat: akkor az egyiket kapcsold ki.", hatar: "figyHatar" },
@@ -3282,6 +3280,223 @@ function modulFelsoSav(K) {
         }
         return { mod: "napi", szerz: maSzerzett(), cel: t.ertek };
     }
+    let MKULCS = null, xm = null, lapSzamol = null, jelKezd = false, xful = "o", xnap = "ma", xrend = { k: "er", i: -1 };
+    const latott = new WeakSet();
+    const NAPRE = /^\d{4}-\d\d-\d\d$/;
+    const nemNeg = v => { const n = Number(v); return isFinite(n) && n > 0 ? n : 0; };
+    const uresM = () => ({ db: 0, xp: 0, p: 0, t: {} });
+    function mTisztit(v) {
+        const o = uresM();
+        if (!v || typeof v !== "object") return o;
+        o.db = nemNeg(v.db); o.xp = nemNeg(v.xp); o.p = nemNeg(v.p);
+        if (v.t && typeof v.t === "object") Object.keys(v.t).forEach(kk => { const n = nemNeg(v.t[kk]); if (n) o.t[kk] = n; });
+        return o;
+    }
+    function xmBetolt() {
+        try {
+            const id = Number(C().playerId), h = String(location.host || "").toLowerCase();
+            MKULCS = id > 0 && h ? K.PREFIX + "-xm15:" + h + ":" + id : null;
+        } catch (e) { MKULCS = null; }
+        const v = MKULCS ? K.olvas(MKULCS, null) : null;
+        const uj = { napok: {} };
+        if (v && v.napok && typeof v.napok === "object") Object.keys(v.napok).forEach(n => { if (NAPRE.test(n)) uj.napok[n] = mTisztit(v.napok[n]); });
+        xm = uj;
+    }
+    function jelSzoveg(e) {
+        const l = [e].concat(Array.from(e.querySelectorAll("*")));
+        for (let i = 0; i < l.length; i++) {
+            const b = l[i]._mpopup;
+            if (!b) continue;
+            const t = b.text;
+            if (typeof t === "string" && t) return t;
+            if (t && typeof t.content === "string" && t.content) return t.content;
+            if (t && typeof t.getXHTML === "function") { const x = t.getXHTML(); if (x) return String(x); }
+        }
+        return "";
+    }
+    function jelBont(html) {
+        const d = new DOMParser().parseFromString(html, "text/html");
+        const szam = re => {
+            const kp = Array.from(d.querySelectorAll("img")).find(i => re.test(i.getAttribute("src") || ""));
+            const c = kp && kp.closest("td"), kov = c && c.nextElementSibling;
+            if (!kov) return null;
+            const n = parseInt(kov.textContent.replace(/\D/g, ""), 10);
+            return isFinite(n) ? n : null;
+        };
+        const oi = Array.from(d.querySelectorAll("img")).find(i => /\/job\/clock[^/]*\.png/.test(i.getAttribute("src") || ""));
+        const oc = oi && oi.closest("td") && oi.closest("td").nextElementSibling;
+        if (!oc || !/^\s*15\s*másodperc\s*$/i.test(oc.textContent)) return null;
+        const xp = szam(/\/job\/experience[^/]*\.png/), p = szam(/\/job\/dollar[^/]*\.png/);
+        if (xp === null && p === null) return null;
+        const targyak = [];
+        const fej = Array.from(d.querySelectorAll("th")).find(t => /^\s*Talált tárgyak/.test(t.textContent));
+        let sor = fej && fej.closest("tr");
+        sor = sor && sor.nextElementSibling;
+        while (sor && !Array.from(sor.children).some(c => c.tagName === "TH")) {
+            sor.querySelectorAll("img").forEach(i => {
+                const src = i.getAttribute("src") || "", nev = (i.getAttribute("alt") || "").trim();
+                if (nev && /images\/items\//.test(src)) targyak.push({ nev, kep: kepUt(src) });
+            });
+            sor = sor.nextElementSibling;
+        }
+        return { xp: xp || 0, p: p || 0, targyak };
+    }
+    const kepUt = u => String(u || "").replace(/^.*images\/items\//, "").replace(/^\/+/, "").replace(/[?#].*$/, "");
+    let nevTar = null;
+    function targyId(nev, kep) {
+        if (!nevTar || !nevTar.size) {
+            nevTar = new Map();
+            try {
+                const all = (W.ItemManager && W.ItemManager.getAll && W.ItemManager.getAll()) || {};
+                Object.keys(all).forEach(i => {
+                    const t = all[i];
+                    if (!t || !t.name || Number(t.item_id) % 1000 !== 0) return;
+                    const l = nevTar.get(t.name);
+                    if (l) l.push(t); else nevTar.set(t.name, [t]);
+                });
+            } catch (e) { nevTar = null; return null; }
+        }
+        const l = nevTar.get(nev);
+        if (!l) return null;
+        const t = l.find(x => kepUt(x.image) === kep) || l[0];
+        return Number(t.item_id) || null;
+    }
+    function hetNap() {
+        const l = [];
+        for (let i = 0; i < 7; i++) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); l.push(napSz(d)); }
+        return l;
+    }
+    function jelKonyvel(j) {
+        const nap = napSz(new Date());
+        xmBetolt();
+        if (!MKULCS) return;
+        const o = xm.napok[nap] || (xm.napok[nap] = uresM());
+        o.db++; o.xp += j.xp; o.p += j.p;
+        j.targyak.forEach(t => { const kk = String(targyId(t.nev, t.kep) || "n:" + t.nev + "|" + t.kep); o.t[kk] = (o.t[kk] || 0) + 1; });
+        const kell = hetNap();
+        Object.keys(xm.napok).forEach(n => { if (kell.indexOf(n) < 0) delete xm.napok[n]; });
+        K.ir(MKULCS, xm);
+    }
+    function jelOlvas() {
+        if (lapSzamol === null) return;
+        document.querySelectorAll(".ongoing_entry").forEach(e => {
+            if (latott.has(e) || !e.querySelector(".image.work")) return;
+            if (!lapSzamol || !K.be("xp")) { latott.add(e); return; }
+            const t = jelSzoveg(e);
+            if (!t) return;
+            latott.add(e);
+            const j = jelBont(t);
+            if (j) jelKonyvel(j);
+        });
+    }
+    function jelIndit() {
+        if (jelKezd) return;
+        jelKezd = true;
+        xmBetolt();
+        const lk = navigator.locks, tart = () => { lapSzamol = true; return new Promise(() => {  }); };
+        const szabad = () => { lapSzamol = true; };
+        if (!lk || typeof lk.request !== "function" || !MKULCS) lapSzamol = true;
+        else {
+            try {
+                lk.request(MKULCS, { ifAvailable: true }, z => {
+                    if (z) return tart();
+                    lapSzamol = false;
+                    lk.request(MKULCS, tart).catch(szabad);
+                    return undefined;
+                }).catch(szabad);
+            } catch (e) { lapSzamol = true; }
+        }
+        try { W.EventHandler.listen("job_report_received", csVedett(() => { setTimeout(csVedett(() => { jelOlvas(); xpFrissit(); }, "felsosav:jelentés"), 50); }, "felsosav:job_report_received")); } catch (e) {  }
+    }
+    const TIPUSOK = [["head", "Fejfedők"], ["neck", "Nyakpántok"], ["body", "Ruházat"], ["belt", "Övek"], ["pants", "Nadrágok"], ["foot", "Lábbelik"], ["right_arm", "Párbajfegyverek"], ["left_arm", "Erődharcfegyverek"], ["animal", "Állatok"], ["egyeb", "Egyéb"], ["recipe", "Receptek"], ["yield", "Termékek"]];
+    const kepCdn = () => { try { if (W.Game && W.Game.cdnURL) return String(W.Game.cdnURL).replace(/\/$/, ""); } catch (e) {  } return "https://westhu.innogamescdn.com"; };
+    function targyAdat(kulcs) {
+        let id = /^\d+$/.test(kulcs) ? Number(kulcs) : null, nev = "", kep = "";
+        if (!id) { const m = /^n:(.*)\|([^|]*)$/.exec(kulcs); nev = m ? m[1] : kulcs; kep = m ? m[2] : ""; id = targyId(nev, kep); }
+        let t = null;
+        try { t = id ? W.ItemManager.get(id) : null; } catch (e) { t = null; }
+        if (t) { nev = String(t.name || nev); kep = kepUt(t.image) || kep; }
+        const tip = t ? String(t.type || "") : (kep.split("/")[0] || "");
+        const ar = t && t.sellable !== false && isFinite(Number(t.sell_price)) ? Number(t.sell_price) || (Number(t.price) === 1 ? 1 : 0) : null;
+        return { id: t ? id : null, nev: nev || "#" + kulcs, kep, tip: TIPUSOK.some(x => x[0] === tip) ? tip : "egyeb", ar };
+    }
+    const mDb = o => Object.keys(o.t).reduce((a, kk) => a + o.t[kk], 0);
+    const mErtek = o => Object.keys(o.t).reduce((a, kk) => a + o.t[kk] * (targyAdat(kk).ar || 0), 0);
+    function targyLista(o) {
+        const l = Object.keys(o.t).map(kk => { const a = targyAdat(kk); a.db = o.t[kk]; a.er = a.ar == null ? null : a.ar * a.db; return a; });
+        if (!l.length) return '<div class="halv">Nincs talált tárgy.</div>';
+        const fejl = (kk, n) => '<th aria-sort="' + (xrend.k === kk ? (xrend.i < 0 ? "descending" : "ascending") : "none") + '"><button type="button" class="xrend" data-xrend="' + kk + '">' + n + (xrend.k === kk ? (xrend.i < 0 ? " ▼" : " ▲") : "") + "</button></th>";
+        let h = '<table class="nt tt"><tr><th></th><th class="b">Tárgy</th>' + fejl("db", "Darab") + "<th>Eladási ár</th>" + fejl("er", "Összesen") + "</tr>";
+        TIPUSOK.forEach(tp => {
+            const cs = l.filter(x => x.tip === tp[0]);
+            if (!cs.length) return;
+            cs.sort((a, b) => ((a[xrend.k] || 0) - (b[xrend.k] || 0)) * xrend.i || a.nev.localeCompare(b.nev, "hu"));
+            h += '<tr class="cs"><td class="b" colspan="2">' + tp[1] + "</td><td>" + fmt(cs.reduce((a, x) => a + x.db, 0)) + " db</td><td></td><td>" + fmt(cs.reduce((a, x) => a + (x.er || 0), 0)) + " $</td></tr>";
+            cs.forEach(x => {
+                const kp = x.kep ? '<img src="' + esc(kepCdn() + "/images/items/" + x.kep) + '" alt="" width="28" height="28">' : "";
+                h += '<tr><td class="b">' + (x.id ? '<button type="button" class="xik" data-xid="' + x.id + '" aria-label="' + esc(x.nev) + ': azonosító másolása">' + kp + "</button>" : '<span class="xik">' + kp + "</span>") + '</td><td class="b">' + esc(x.nev) + "</td><td>" + fmt(x.db) + "</td><td>" + (x.ar == null ? "-" : fmt(x.ar) + " $") + "</td><td>" + (x.er == null ? "-" : fmt(x.er) + " $") + "</td></tr>";
+            });
+        });
+        return h + "</table>";
+    }
+    const irtHTML = {};
+    function htmlIr(n, h) { const e = k(n); if (e && (irtHTML[n] !== h || !e.firstChild)) { irtHTML[n] = h; e.innerHTML = h; } }
+    function munkaFrissit() {
+        gy().querySelectorAll("[data-xful]").forEach(b => { const a = b.getAttribute("data-xful") === xful; b.classList.toggle("ak", a); b.setAttribute("aria-pressed", a ? "true" : "false"); });
+        ["o", "m"].forEach(f => { k("ful-" + f).hidden = f !== xful; });
+        if (xful !== "m") return;
+        xmBetolt();
+        const napok = hetNap(), ma = napok[0], het = uresM();
+        napok.forEach(n => { const m = xm.napok[n]; if (!m) return; het.db += m.db; het.xp += m.xp; het.p += m.p; Object.keys(m.t).forEach(kk => { het.t[kk] = (het.t[kk] || 0) + m.t[kk]; }); });
+        if (xnap !== "7" && xnap !== "ma" && !xm.napok[xnap]) xnap = "ma";
+        if (xnap === ma) xnap = "ma";
+        const sor = (kod, nev, m, c) => {
+            const van = !!m && m.db > 0, ki = xnap === kod;
+            return '<tr class="' + c + (ki ? " kiv" : "") + (van ? " kat" : "") + '"' + (van ? ' data-xnap="' + kod + '"' : "") + '><td class="b">' + (van ? '<button type="button" class="xnb" aria-pressed="' + (ki ? "true" : "false") + '">' + nev + "</button>" : nev) + "</td>" +
+                (van ? "<td>" + fmt(m.db) + "</td><td>" + fmt(m.xp) + "</td><td>" + fmt(m.p) + " $</td><td>" + fmt(mDb(m)) + " db</td><td>" + fmt(mErtek(m)) + " $</td>" : "<td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>") + "</tr>";
+        };
+        htmlIr("het", '<table class="nt"><tr><th class="b">Nap</th><th>Munka</th><th>XP</th><th>$</th><th>Tárgy</th><th>Tárgyak értéke</th></tr>' +
+            napok.map((n, i) => sor(i ? n : "ma", i ? esc(napRovid(n)) : "Ma", xm.napok[n], "")).join("") + sor("7", "7 nap", het, "xsum") + "</table>");
+        const v = xnap === "7" ? het : xm.napok[xnap === "ma" ? ma : xnap] || uresM();
+        htmlIr("htargy", "<h4>Talált tárgyak: " + (xnap === "7" ? "7 nap" : xnap === "ma" ? "ma" : esc(napRovid(xnap))) + "</h4>" + targyLista(v));
+    }
+    function xpMasol(b) {
+        const txt = "[item=" + b.getAttribute("data-xid") + "]";
+        const kiir = jo => {
+            const g = gy();
+            if (!g) return;
+            g.querySelectorAll(".xmas").forEach(x => x.remove());
+            const m = document.createElement("em");
+            m.className = "xmas"; m.setAttribute("role", "status"); m.textContent = jo ? "Másolva" : "Nem sikerült másolni";
+            b.appendChild(m);
+            setTimeout(() => m.remove(), 1100);
+        };
+        const tartalek = () => {
+            let jo = false;
+            try {
+                const ta = document.createElement("textarea");
+                ta.value = txt; ta.setAttribute("readonly", "");
+                ta.style.cssText = "position:fixed;top:-1000px;left:-1000px;opacity:0";
+                gy().appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+                jo = document.execCommand("copy"); ta.remove();
+            } catch (e) { jo = false; }
+            kiir(jo);
+        };
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(csVedett(() => kiir(true), "felsosav:then"), csVedett(tartalek, "felsosav:then"));
+            else tartalek();
+        } catch (e) { tartalek(); }
+    }
+    function xpMunkaKatt(t) {
+        const f = t.closest("[data-xful]"), r = t.closest("[data-xrend]"), n = t.closest("[data-xnap]"), i = t.closest("[data-xid]");
+        if (i) { xpMasol(i); return true; }
+        if (f) xful = f.getAttribute("data-xful");
+        else if (r) { const kk = r.getAttribute("data-xrend"); xrend = { k: kk, i: xrend.k === kk ? -xrend.i : -1 }; }
+        else if (n) { xnap = n.getAttribute("data-xnap"); const g = k("hgorg"); if (g) g.scrollTop = 0; }
+        else return false;
+        xpFrissit();
+        return true;
+    }
     const XP_CSS = `
 .xpk{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px }
 .dob{ border:1px solid #8c6a37; background:rgba(255,235,190,.35); padding:6px 8px; margin-bottom:8px }
@@ -3304,14 +3519,36 @@ function modulFelsoSav(K) {
 .xbe{ height:24px; border:1px solid #8f7a51; background:#fbf5e6; color:#2b1d10; padding:0 5px; font:12px Arial,sans-serif }
 .xbe.xp{ width:120px } .xbe.sz{ width:62px } .xbe.dt{ width:140px }
 .xuz{ font-size:11.5px; color:#27500a } .xuz.hiba{ color:#8a2a1a }
-.hist{ display:grid; grid-template-columns:1fr auto auto; column-gap:14px; row-gap:1px; font-size:12px }
-.hist .j{ text-align:right }
+[data-k^="ful-"][hidden]{ display:none }
+.nt{ width:100%; border-collapse:collapse; font-size:12px }
+.nt td, .nt th{ text-align:right; padding:3px 5px; white-space:nowrap; color:#2b1d10 }
+.nt th{ font-size:11px; color:#5b4a2c }
+.nt td{ border-top:1px solid rgba(140,106,55,.3) }
+.nt .b{ text-align:left }
+.nt td.ok{ color:#2c6b1f }
+.nt .xsum td{ font-weight:700; border-top:2px solid rgba(140,106,55,.7) }
+.tt td:nth-child(2){ width:99%; white-space:normal }
+.tt .cs td{ background:rgba(140,106,55,.22); font-weight:700; width:auto; white-space:nowrap }
+.xrend{ border:0; background:none; font:inherit; color:inherit; cursor:pointer; padding:0; text-decoration:underline dotted }
+.xik{ position:relative; display:block; width:28px; height:28px; border:0; padding:0; background:none }
+button.xik{ cursor:pointer }
+.xik img{ display:block; width:28px; height:28px; object-fit:contain }
+.xmas{ position:absolute; left:32px; top:5px; z-index:2; background:#2b2119; color:#f3ebdd; font:11px Arial,sans-serif; padding:3px 8px; border-radius:5px; white-space:nowrap }
+.kat{ cursor:pointer }
+.kat:hover td{ background:rgba(140,106,55,.14) }
+.nt .kiv td{ background:rgba(92,138,52,.24) }
+.xnb{ border:0; background:none; font:inherit; color:inherit; cursor:pointer; padding:0 }
+.xmegj{ margin-top:5px }
+.xgorg{ max-height:min(48vh,460px); overflow-y:auto; scrollbar-color:#705020 #d7c6a1; scrollbar-width:thin; margin-bottom:8px }
+.xgorg .dob:last-child{ margin-bottom:0 }
+.stage > .szeg{ align-self:flex-start; width:max-content }
 .ok{ color:#2c6b1f; font-weight:700 }
 .also{ display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#51432d }
 .also .alairas{ margin:0 }
 `;
     const XP_HTML = `
-<div class="xpk">
+<div class="szeg" role="group" aria-label="Nézet"><button type="button" data-xful="o">Összegzés</button><button type="button" data-xful="m">15 mp-es munkák</button></div>
+<div data-k="ful-o"><div class="xpk">
   <div class="dob"><h4><span data-k="lv"></span>. szint</h4><div class="xcsik"><i data-k="lvcsik"></i><span data-k="lvszoveg"></span></div>
     <div class="kv"><span>Összes tapasztalat</span><b data-k="ossz"></b></div><div class="kv"><span>Hiányzik</span><b data-k="hiany"></b></div></div>
   <div class="dob"><h4>Ma szerzett</h4><div class="nagy" data-k="ma"></div><div class="halv" data-k="maal"></div></div>
@@ -3324,14 +3561,15 @@ function modulFelsoSav(K) {
   <div class="xcsik" data-k="csik" hidden><i data-k="csiki"></i><span data-k="csiks"></span></div>
   <div data-k="info"></div>
 </div>
-<div class="dob"><h4>Elmúlt napok</h4><div class="hist" data-k="hist"></div></div>
+<div class="dob"><h4>Elmúlt napok</h4><div data-k="hist"></div></div></div>
+<div data-k="ful-m" hidden><div class="dob"><div data-k="het"></div><div class="halv xmegj">A zárt játéknál befejeződött munkák kimaradnak.</div></div><div class="xgorg" data-k="hgorg"><div class="dob" data-k="htargy"></div></div></div>
 <div class="also"><span title="Az a nap számít, amikor a játékot megnyitod.">Kérés nélkül, a saját mentésből.</span><span class="alairas">Crafted with <span class="sziv">♥</span> by smcZ</span></div>`;
     let xpAblak = null, celMod = "napi";
     const XP_IKON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="display:block"><circle cx="12" cy="12" r="10" fill="#d5a13a"/><text x="12" y="16" text-anchor="middle" font-family="Arial" font-weight="700" font-size="9" fill="#2f261d">XP</text></svg>';
     function xpAblakValt() {
         if (!xpAblak) {
             xpAblak = K.ablak({ id: "xp", cim: "Tapasztalat", szel: 500, ikon: XP_IKON, css: XP_CSS, html: XP_HTML,
-                epitve: xpKotesek, nyitaskor: () => { xpUrlap(); xpFrissit(); }, kattint: xpKattint });
+                epitve: xpKotesek, nyitaskor: () => { xful = "o"; xnap = "ma"; xpUrlap(); xpFrissit(); }, kattint: xpKattint });
         }
         if (!xpAblak.latszik()) xpAblak.valt(true);
         else if (xpAblak.elol()) xpAblak.valt(false);
@@ -3369,6 +3607,7 @@ function modulFelsoSav(K) {
         modMutat();
     }
     function xpKattint(t, e, m) {
+        if (xpMunkaKatt(t)) return;
         const md = t.closest("[data-mod]");
         if (md) { celMod = md.getAttribute("data-mod"); modMutat(); return; }
         const g = gy();
@@ -3434,13 +3673,15 @@ function modulFelsoSav(K) {
         const ie = k("info");
         if (ie.innerHTML !== info) ie.innerHTML = info;
         const napi = xs.cel && xs.cel.mod === "napi" && xs.cel.ertek > 0 ? xs.cel.ertek : 0;
-        const sorok = [[xs.nap, g, true]].concat(Object.keys(xs.napok).sort().reverse().slice(0, 7).map(d => [d, xs.napok[d], false]));
-        const hist = sorok.map(r => {
-            const ok = napi && r[1] >= napi ? " ok" : "";
-            return "<span>" + esc(napRovid(r[0])) + (r[2] ? " (ma)" : "") + '</span><span class="j' + ok + '">+' + fmt(r[1]) + (ok ? " ✓" : "") + '</span><span class="j' + ok + '">' + (napi ? tsz(sz(r[1], napi)) + "%" : "") + "</span>";
+        munkaFrissit();
+        const napok = Object.keys(xs.napok).sort().reverse().slice(0, 7);
+        let ossz = 0;
+        const sorok = napok.map(d => {
+            const v = xs.napok[d], jo = napi && v >= napi;
+            ossz += v;
+            return '<tr><td class="b">' + esc(napRovid(d)) + '</td><td class="' + (jo ? "ok" : "") + '"' + (napi ? ' title="A napi cél ' + tsz(sz(v, napi)) + '%-a"' : "") + ">" + fmt(v) + " XP" + (jo ? " ✓" : "") + "</td></tr>";
         }).join("");
-        const he = k("hist");
-        if (he.innerHTML !== hist) he.innerHTML = hist;
+        htmlIr("hist", napok.length ? '<table class="nt">' + sorok + '<tr class="xsum"><td class="b">Összesen</td><td>' + fmt(ossz) + " XP</td></tr></table>" : '<div class="halv">Még nincs korábbi nap.</div>');
     }
     let ellenorizve = false;
     function utkozesNez() {
@@ -3457,7 +3698,7 @@ function modulFelsoSav(K) {
         if (!kesz) return;
         if (K.be("kotveny") || K.be("xp")) utkozesNez();
         alkalmaz();
-        if (K.be("xp")) { xpKovet(); xpMezo(); xpFrissit(); }
+        if (K.be("xp")) { jelIndit(); jelOlvas(); xpKovet(); xpMezo(); xpFrissit(); }
     }
     function indit() {
         if (fut) return;

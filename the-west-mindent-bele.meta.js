@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.6
+// @version      1.0.7
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -18,8 +18,6 @@
 // ==/UserScript==
 /* MINDENT BELE VALTOZASOK KEZDETE */
 const CS_VALTOZASOK = [
-    "Új kapcsoló: Szűrés és sorrend a felszerelésben. Tölcsér gomb a táska alján: csak szett, csak nem szett, és a legtöbb darab elöl, bármelyik kategóriában. Amíg be van kapcsolva a szűrés, a tölcsér zöld.",
-    "Új kapcsoló: Eladásnál Mind és Mind −1 gomb. A bolti eladás ablakában beírja az összes darabot, vagy egyet meghagy. Az eladást továbbra is az „Igen” gombbal te indítod.",
-    "Cset színezés: új színválasztó 137 színnel, a + és − gomb mellett."
+    "Hiányzó XP: új „15 mp-es munkák” fül a Tapasztalat ablakban. Naponta és az elmúlt 7 napra összesítve mutatja a munkák számát, az XP-t, a pénzt és a talált tárgyakat az értékükkel. A tárgy ikonjára kattintva másolhatod az azonosítóját. A számolás a frissítéstől indul."
 ];
 /* MINDENT BELE VALTOZASOK VEGE */
