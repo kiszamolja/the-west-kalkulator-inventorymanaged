@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.7.2
+// @version      1.0.8
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -18,7 +18,12 @@
 // ==/UserScript==
 /* MINDENT BELE VALTOZASOK KEZDETE */
 const CS_VALTOZASOK = [
-    "Hiányzó XP: új „15 mp-es munkák” fül a Tapasztalat ablakban. Naponta és az elmúlt 7 napra összesítve mutatja a munkák számát, az XP-t, a pénzt és a talált tárgyakat az értékükkel. A tárgy ikonjára kattintva másolhatod az azonosítóját. A számolás a frissítéstől indul.",
-    "Jó tudni: a „15 mp-es munkák” számai eszközönként tárolódnak. Ha egy nap több eszközről is játszol, mindegyik csak a rajta befejeződött munkákat mutatja, a kettő nem adódik össze."
+    "Fegyverbe!: új fogaskerék az erődharc ablakban: osztályjelek, kiemelések, követés, játékoskereső.",
+    "Fegyverbe!: a Felkészülés a korábbi harcokból mutatja a várható életerőt, fegyvert, sebzést.",
+    "Fegyverbe!: a karakterlapon ott az előző kör és az összesítés, a névre kattintva a profil.",
+    "Fegyverbe!: az üzenetsáv alapból tömör, a „Részletes” nézet a fogaskeréknél visszakapcsolható.",
+    "Fegyverbe!: az egér buborékban a karakter osztálya is látszik.",
+    "Gyorsasági szett gomb: kedvenc szett nélkül is működik (arany villám: a leggyorsabb ruhád).",
+    "A csomag ikonjai a jobb oldali menüsávban a játék saját ikonjaihoz igazodnak."
 ];
 /* MINDENT BELE VALTOZASOK VEGE */

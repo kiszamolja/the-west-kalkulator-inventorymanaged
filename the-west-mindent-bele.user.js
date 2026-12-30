@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West - Mindent bele!
 // @namespace    the-west-smcz-csomag
-// @version      1.0.7.2
+// @version      1.0.8
 // @description  Modulonként kapcsolható kiegészítők a The Westhez: eredmények, piac, ruha, erődharc, cset és sok más.
 // @author       smcZ
 // @match        https://*.the-west.hu/game.php*
@@ -58,7 +58,7 @@ function csHallgat(cel, tipus, fn, opt) {
     try { cel.addEventListener(tipus, v, opt); } catch (e) { csBelsoHiba("figyelő-felvétel " + tipus, e); }
     return () => { try { cel.removeEventListener(tipus, v, opt); } catch (e) {  } };
 }
-const CS_VERZIO = "1.0.7.2";
+const CS_VERZIO = "1.0.8";
 const CS_EPITES = "";
 const CS_TESZT = !!CS_EPITES;
 const CS_PREFIX = "smcz-csomag" + (CS_TESZT ? "-teszt" : "");
@@ -70,8 +70,13 @@ const CS_FRISS_META_URL = "https://kiszamolja.github.io/the-west-kalkulator-inve
 const CS_FRISS_META = CS_PREFIX + "-frissites-meta";
 const CS_FRISS_TARTALEK = CS_PREFIX + "-frissites-tartalek-nap";
 const CS_VALTOZASOK = [
-    "Hiányzó XP: új „15 mp-es munkák” fül a Tapasztalat ablakban. Naponta és az elmúlt 7 napra összesítve mutatja a munkák számát, az XP-t, a pénzt és a talált tárgyakat az értékükkel. A tárgy ikonjára kattintva másolhatod az azonosítóját. A számolás a frissítéstől indul.",
-    "Jó tudni: a „15 mp-es munkák” számai eszközönként tárolódnak. Ha egy nap több eszközről is játszol, mindegyik csak a rajta befejeződött munkákat mutatja, a kettő nem adódik össze."
+    "Fegyverbe!: új fogaskerék az erődharc ablakban: osztályjelek, kiemelések, követés, játékoskereső.",
+    "Fegyverbe!: a Felkészülés a korábbi harcokból mutatja a várható életerőt, fegyvert, sebzést.",
+    "Fegyverbe!: a karakterlapon ott az előző kör és az összesítés, a névre kattintva a profil.",
+    "Fegyverbe!: az üzenetsáv alapból tömör, a „Részletes” nézet a fogaskeréknél visszakapcsolható.",
+    "Fegyverbe!: az egér buborékban a karakter osztálya is látszik.",
+    "Gyorsasági szett gomb: kedvenc szett nélkül is működik (arany villám: a leggyorsabb ruhád).",
+    "A csomag ikonjai a jobb oldali menüsávban a játék saját ikonjaihoz igazodnak."
 ];
 const csEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 function csOlvas(k, alap) { try { const v = JSON.parse(GM_getValue(k, "null")); return v == null ? alap : v; } catch (e) { return alap; } }
@@ -207,7 +212,7 @@ const CS_SOROK = [
     { k: "bandita", cim: "Bandita-javítás", sz: "Nem zárul vissza a többi bandita, nincs plusz 20 mp, másodpercenkénti visszaszámlálás.", info: "Ha a Párbajok ablak már nyitva volt, a visszaszámlálóra az F5 után hat." },
     { k: "ko", cim: "KO / párbajvédelem jelző", sz: "Húzható kör: kiütve (barna) vagy védett (zöld), visszaszámlálással." },
     { csop: "Erődharc" },
-    { k: "fegyver", cim: "Fegyverbe!", sz: "Erődharc segítő a játék erődharc ablakához: egér buborék (ki kit lő várhatóan), veszélyzóna, Most / Felkészülés / Várható erő / Statisztika panel, jelölés a térkép és a panel között.", info: "Kérést csak a gombjai küldenek (Lista, Ruhák, Korábbi EH, rangosztás). Kikapcsolni az oldal újratöltésével lehet." },
+    { k: "fegyver", cim: "Fegyverbe!", sz: "Erődharc segítő a játék erődharc ablakához: egér buborék (ki kit lő várhatóan), veszélyzóna, Most / Felkészülés / Statisztika panel, jelölés a térkép és a panel között.", info: "Kérést csak a gombjai küldenek (Lista, Korábbi EH, rangosztás). Kikapcsolni az oldal újratöltésével lehet." },
     { k: "toborzas", alpont: true, cim: "Toborzás link mindig", sz: "Az erődharc ablakában a „Toborzás” link akkor is látszik, ha a játék elrejtené (a Fegyverbe!-től függetlenül).", info: "A link a játéké; rangot osztani továbbra is csak joggal lehet, jog nélkül a szerver elutasítja." },
     { csop: "Cset" },
     { k: "cset", cim: "Cset színezés és smiley-k", sz: "Gomb a csetszoba beviteli mezőjében: rámutatva smiley- és emojipanel, kattintásra beállítások (szín, színátmenet, NAGYBETŰ, fejjel lefelé, 5 mentés). Küldéskor a játék saját színkódjaival színez, mindenki színesen látja.", info: "Kérést nem küld; parancsokat, neveket, tárgyakat, linkeket, smiley-kat nem színez.", nyit: true },
@@ -230,7 +235,7 @@ const CS_SOROK = [
     { k: "regen", cim: "Regeneráció a buborékban", sz: "Az életerő és az energia sávjára mutatva: következő pont, mikor lesz tele, mennyi hiányzik." },
     { k: "regTele", szulo: "regen", cim: "Visszaszámlálás a sávon", sz: "A sáv szövege 5 mp-enként 2 mp-re „tele: 2ó 31p” lesz: ennyi idő múlva tele. Ha tele, nem vált." },
     { k: "ruha", cim: "Munkaruha-választó", sz: "Gombok a munkaablakban a legtöbb munkapontot, tapasztalatot, pénzt, terméket vagy szerencsét adó ruhához; villám az úthoz, zZ a hotelben és a kaszárnyában, kalapács az építésnél, életerő gomb, ruha-összehasonlító a jobb oldali menüsávban.", info: "Kikapcsolni az oldal újratöltésével lehet." },
-    { k: "gyors", szulo: "ruha", cim: "Gyorsasági szett gomb", sz: "Gomb a portré melletti oszlopban: felveszi a kiválasztott mentett szettet, újra megnyomva visszaadja a korábbi ruhádat (ezt kijelentkezés után is megjegyzi). Tipp: ha a gyors ruhádat egyszer elmented a Felszerelés-kezelőben, a munkaablak villámja is gyorsabban vált.", info: "A szettlista a Felszerelés-kezelőé, csak ehhez a világhoz mentve; betöltése 1 kérés.", szett: "gyorsSzett" },
+    { k: "gyors", szulo: "ruha", cim: "Gyorsasági szett gomb", sz: "Gomb a portré melletti oszlopban. Zöld villám: felveszi a kedvenc mentett szettedet. Arany villám: ha nincs kedvenced, a Munkaruha-választó a leggyorsabb ruhát veszi fel. Újra megnyomva visszaadja a korábbi ruhádat.", info: "A kedvenc szett ehhez a világhoz mentve. A szettlista betöltése 1 kérés: itt, a beállításoknál, vagy a gomb első használatakor.", szett: "gyorsSzett" },
     { k: "kaland", cim: "Kalandkereső a Kalandkönyvben", sz: "Keresőmező a lezárt kalandok fölött: a kalandsorokat a címre szűri, jobb oldalon minden illő kaland (azonosítóra is), kattintásra a játék kalandablaka." },
     { k: "kalandBub", cim: "Kaland buborék a kalandadónál", sz: "A kalandadó listájában a kaland ikonjára mutatva: a még nem teljesült feltételek és a jutalom." },
     { k: "advent", cim: "Adventi naptár: a mai ajtó", sz: "December 1. és 24. között a jelző táblája szól, ha a mai ajtó még zárva van (napi egy kérés, csak olvas), és a naptárban a mai ajtó sárga kerettel kiemelve." },
@@ -929,6 +934,14 @@ function csMenuOrokbe() {
     regi.style.display = "none";
     return csMenuBe("oh", 30, csMenuDoboz(CS_PREFIX + "-oh-gomb", l));
 }
+const CS_LAP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAZCAMAAABEio12AAABIFBMVEWpiFihfVCjdEiSc0qaakGRaDqHaUSRYTiHYTeJWjOEWDR+XTl7WDRwWTeBUSt4Uix5Syh0Ui9zUCxzSyhrTzZpTilpSixcTi9dSixyRyRxRCBrRihrRBxqQx5iRixjQyhkRiJkQiFsPyBlPyBgPyhgPhxnOhdhOCBaRytZRClbQCVTPyJaPCdbOxtRPCJbOR9WOSJSOCBLOCNeMhZWMhZTMxdPMxxOMRxOLhlKMRpKLxtEMhxKLR9JLRFBLRpUKRRNKQ9IKxVIKBZCKhhCKBM+KRdKJBFAJBNDIBJBHA02LBY2JxI3JBQ1IxE2IRAsIRE3HhE3Gw8wHhAsHA4lHA0zFwksFwslFwkoEQkdDwcZEwoQDgYPCAcOAQEFAQMBAQLddyQzAAAD50lEQVR42lXU13qCSBQA4LGhUUGNBEUiotFYIkUMNlBRMViwgYpgyfu/xQ5xL3b/mW8umHO+ORwKiOdRrtv8Kr/V0AwncBWeEPb2cbXpx8toq9MQ6280Sje/uK8G3THsnWF0QRw4v4/H3/yF/pbbw/ElowDPZOqZbD2TqUHPJYMDDBT29yvkXl3HsR0Xut5u97sImIMIQzLZLJ59QzM4HPVarV7HAUDvrnM+ny6nrblam+ulrp1tc+feAbqr1TME8Ua9ofEUhKJ0NoPXZAACD/dowyDTNEZzY2Pvz9bZMncOGtiJbKOSr9eyqdQrnm3SDZqpMMwXCk8xNvOZsdBN6HQ42db8dDqYdjR2posNqsCUG41yucCzA7iUy00uCtKX03A4/Fmu13NNm0z6M2n4XehtTZDYS2Se+Gjw1Y8SRSYTZJQkX9LFlg8gjqJ2RsNZt9vr9SYeiWF7iu5HjkzulWJy+Xz+/Q+ViCRzyYofpqjDvqQ8dTseaTzkhhHEKVE58jX1H+l8LklGQMAeC/3BYNDtevESxKpSgZ8GA+d8nCyV8vlcjiSTEIa95zDsMwQiltpi+J8n9Ykix6ovZpFpjPz8n3CYbPtA+H7o89JPT+IbTEVSf5ZLVW2TnxJAbup7gvzMkUkskiBL7XG7/YmFsSQAwat5OZ1gb83NWpv0OxJbKarxmOjz3xbLhb5cr+Zy37uYh7k5v//dB5IPc3/Ybw+HJXzw08mk1+u0JHVyR3LX7lQdT7XhUPpm2cpHiUwn29XqHQHMwzC0qaLMZqN/rVbw1Fu1+FBafKUMNT2CwHHieDG9VUHgfjEtffFnuTx4FidNuiKB370+VcZPz+609XbOQQDialV5qGw2W28ahq7rsr5kzz7ErWIffPGvU20WjjZf/G6n9z5ArVtjZTLVNU2becUpZgvnidrtJb1LfTSL3n2wPO+V1qei0ZeI8wKQ6+5kbWbzFl2AvNLjr2SUtgnkMVoYXb5JhMLhiCca9AdBZE+AwEWk6SqBE+Ws2KQJRoynXimKwmOBCxFCXoKBSDRGxGNIhPP5g+EwEogBxBJpYdKscz1jOjeMmSzPZdGU1xhyJmJxPoXiBZGWlK5A1assPW0JGFj9XuEXbB0N/awNZhrMMrbb1c6VtF/3cjkZ6wF7aAktXpAmnXFPFo8S8Bt3E/43rK1myvJIljuc3O2Ix43gH932fVGZD760At1sCBTOFPGMPRKA32ffjvbR3rmO5ThH9+IeXee+QQpBn+la1nZpHFzTOi6s825lX+5KqAii4WQLx8X5Zsa14Sv4Eg6FA1jCD0Jwg/c2tnOuWnpuBLGUH4T+AXBx72wd68iIAAAAAElFTkSuQmCC";
+function csMenuLap(l, ikon) {
+    const elol = ikon ? "0 0, " : "";
+    Object.assign(l.style, { backgroundColor: "transparent", backgroundImage: (ikon ? 'url("' + ikon + '"), ' : "") + 'url("' + CS_LAP + '")', backgroundPosition: elol + "0 0", backgroundRepeat: "no-repeat", borderRadius: "0" });
+    l.addEventListener("pointerenter", csVedett(e => { if (e.pointerType === "mouse") l.style.backgroundPosition = elol + "-25px 0"; }, "mag:menülap be"));
+    l.addEventListener("pointerleave", csVedett(e => { if (e.pointerType === "mouse") l.style.backgroundPosition = elol + "0 0"; }, "mag:menülap ki"));
+}
+function csMenuFut(l, fut) { l.style.boxShadow = fut ? "inset 0 0 0 2px #5fae52" : ""; }
 function csIkon() {
     const sav = document.getElementById("ui_menubar");
     if (!sav) return false;
@@ -941,7 +954,8 @@ function csIkon() {
     l.title = CS_CIM;
     l.setAttribute("role", "button");
     l.setAttribute("aria-label", CS_CIM + " megnyitása");
-    l.style.cssText = "display:flex;align-items:center;justify-content:center;background-image:linear-gradient(#5a4128,#2f2014);border-radius:3px;cursor:pointer";
+    l.style.cssText = "display:flex;align-items:center;justify-content:center;cursor:pointer";
+    csMenuLap(l);
     l.innerHTML = CS_LOGO(21);
     l.addEventListener("click", csVedett(e => {
         e.stopPropagation();
@@ -4417,7 +4431,7 @@ function modulBoltkereso(K) {
         utolsoFut = k.fut; utolsoDb = k.talalatok.length;
         rajzol();
     }
-    function ikonAllapot() { if (ikonEl) ikonEl.style.background = a && a.fut ? "#2f6f3e" : "#5a4632"; }
+    function ikonAllapot() { if (ikonEl) csMenuFut(ikonEl, !!(a && a.fut)); }
     function valaszt(i) { const x = M().ajanlatok(kereses)[Number(i)]; if (x) ker().indit(x); }
     function kotesek(g) {
         g.addEventListener("input", csVedett(e => {
@@ -4453,7 +4467,8 @@ function modulBoltkereso(K) {
         const l = document.createElement("div");
         l.className = "menulink";
         l.title = "Boltkereső";
-        l.style.cssText = "background:#5a4632;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none";
+        l.style.cssText = "display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none";
+        csMenuLap(l);
         l.innerHTML = NAGYITO;
         l.addEventListener("click", csVedett(e => { e.stopPropagation(); nyit(); }, "boltkereso:click"));
         if (!K.menuBe("bk", 20, K.menuDoboz(IKON_ID, l))) return;
@@ -4955,6 +4970,7 @@ function modulKenyelem(K) {
     const GY_SOR = -300;
     const gySvg = d => 'url("data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">' + d + "</svg>") + '")';
     const GY_IKON_GYORS = gySvg('<path fill="#f0c86e" d="M9.5 1 3 9h4l-1.5 6L13 7H9z"/>');
+    const GY_IKON_KEDVENC = gySvg('<path fill="#b8f0a0" d="M9.5 1 3 9h4l-1.5 6L13 7H9z"/>');
     const GY_IKON_VISSZA = gySvg('<path d="M12.2 6.2A4.6 4.6 0 1 0 12.6 10" fill="none" stroke="#f0c86e" stroke-width="1.9" stroke-linecap="round"/><path d="M13.6 2.6l-.4 4.3-4-1.5z" fill="#f0c86e"/>');
     const GY_ALAP = "linear-gradient(#3a2a12,#6e4f22)", GY_FOLOTT = "linear-gradient(#4d3818,#8a6630)";
     const gyKulcs = () => K.PREFIX + "-gyorsszett-" + location.hostname + "-" + ((W.Character && W.Character.playerId) || 0);
@@ -4962,34 +4978,69 @@ function modulKenyelem(K) {
     const gyIr = o => K.ir(gyKulcs(), o);
     const gyUzen = (t, tip) => { try { new W.UserMessage(t, tip || W.UserMessage.TYPE_HINT).show(); } catch (e) {  } };
     const gyViselt = () => { const o = {}; GY_HELYEK.forEach(h => { const w = W.Wear && W.Wear.wear && W.Wear.wear[h]; o[h] = w && w.obj ? w.obj.item_id : 0; }); return o; };
-    const gyTargyai = e => { const o = {}; GY_HELYEK.forEach(h => { o[h] = e[h] || 0; }); return o; };
+    const gyTargyai = e => { const o = {}; GY_HELYEK.forEach(h => { o[h] = (h === "foot" && "food" in e ? e.food : e[h]) || 0; }); return o; };
     const gyEgyezik = (a, b) => GY_HELYEK.every(h => (a[h] || 0) === (b[h] || 0));
     const gySzettek = () => (W.EquipManager && Array.isArray(W.EquipManager.list) ? W.EquipManager.list : null);
-    const gyValasztott = () => { const id = Number(K.ertek("gyorsSzett")) || 0, l = gySzettek(); return id && l ? l.filter(e => Number(e.equip_manager_id) === id)[0] || null : null; };
+    const gyJatekSzettek = () => { const l = gySzettek(); return l && l.length ? l : null; };
+    const gyId = () => Number(K.ertek("gyorsSzett")) || 0;
+    const gyKeres = (l, id) => l.filter(e => Number(e.equip_manager_id) === id)[0] || null;
+    const gyValasztott = () => {
+        const id = gyId(), l = gyJatekSzettek();
+        if (!id) return null;
+        if (l) return gyKeres(l, id);
+        const m = gyOlvas().szett;
+        return m && typeof m === "object" && Number(m.equip_manager_id) === id ? m : null;
+    };
+    function gyMasolat() {
+        const id = gyId(), l = gyJatekSzettek();
+        if (!id || !l) return;
+        const e = gyKeres(l, id), t = gyOlvas();
+        const uj = e ? Object.assign({ equip_manager_id: id, name: String(e.name == null ? "" : e.name) }, gyTargyai(e)) : null;
+        if (!uj) return gyNincsMeg(id);
+        if (!t.nincs && JSON.stringify(t.szett || null) === JSON.stringify(uj)) return;
+        t.szett = uj; delete t.nincs;
+        gyIr(t);
+    }
+    function gyNincsMeg(id) {
+        const t = gyOlvas();
+        if (t.nincs === id && !t.szett) return;
+        delete t.szett; t.nincs = id;
+        gyIr(t);
+    }
     const gyRajta = () => { const e = gyValasztott(); return !!e && gyEgyezik(gyTargyai(e), gyViselt()); };
+    const gyVisszaE = () => { const t = gyOlvas(); return !!t.elozo && !gyEgyezik(t.elozo, gyViselt()) && ((!!t.felvett && gyEgyezik(t.felvett, gyViselt())) || gyRajta()); };
+    const gyVillam = () => { try { const m = mrModul(); return m && m.villamKesz() ? m : null; } catch (e) { return null; } };
     const gyNev = id => { try { return W.ItemManager.get(id).name; } catch (e) { return String(id); } };
     let gyToltes = false; const gyVaro = [];
     function gyListaBetolt(cb) {
+        if (gyJatekSzettek()) { if (cb) cb(true); return; }
         if (cb) gyVaro.push(cb);
-        const kesz = () => { gyToltes = false; while (gyVaro.length) { try { gyVaro.shift()(); } catch (e) { csBelsoHiba("kenyelem:gyors-lista", e); } } };
-        if (gySzettek()) return kesz();
         if (gyToltes) return;
         const EM = W.EquipManager;
-        if (!EM || !W.Ajax || typeof W.Ajax.remoteCallMode !== "function") return kesz();
+        let lezart = false;
+        const kesz = jo => {
+            if (lezart) return;
+            lezart = true; clearTimeout(ora); gyToltes = false;
+            gyVaro.splice(0).forEach(f => { try { f(jo); } catch (e) { csBelsoHiba("kenyelem:gyors-lista", e); } });
+        };
         gyToltes = true;
+        const ora = setTimeout(csVedett(() => kesz(false), "kenyelem:gyors-lista-ido"), 8000);
+        if (!EM || !W.Ajax || typeof W.Ajax.remoteCallMode !== "function") return kesz(false);
         try {
             W.Ajax.remoteCallMode("inventory", "show_equip", {}, csVedett(d => {
+                let jo = false;
                 try {
                     if (d && !d.error && Array.isArray(d.data)) {
                         EM.list = d.data;
                         if (d.max !== undefined) EM.max = d.max;
                         if (d.premium_max !== undefined) EM.premiumMax = d.premium_max;
                         if (d.hasPremium !== undefined) EM.hasPremium = d.hasPremium;
+                        jo = true;
                     }
                 } catch (e) { csBelsoHiba("kenyelem:gyors-lista", e); }
-                kesz();
+                kesz(jo);
             }, "kenyelem:gyors-lista"));
-        } catch (e) { kesz(); }
+        } catch (e) { kesz(false); }
     }
     function gyVar(felt, ms, cb) {
         const t0 = Date.now();
@@ -5046,34 +5097,83 @@ function modulKenyelem(K) {
             cc.insertBefore(gyCsik, cc.firstChild);
         }
     }
+    const GY_ALLO = 3000, GY_LANC = 60000;
+    let gyLat = null, gyLanc = null;
+    function gyKovet() {
+        if (gyDolgozik) return;
+        const v = gyViselt(), most = Date.now(), e = gyValasztott(), kedv = e ? gyTargyai(e) : null;
+        const jegyez = r => { if (!r || (kedv && gyEgyezik(r, kedv))) return; const t = gyOlvas(); if (t.utolso && gyEgyezik(t.utolso, r)) return; t.utolso = r; gyIr(t); };
+        if (!gyLat) gyLat = { v, t: most };
+        else if (!gyEgyezik(gyLat.v, v)) {
+            const elozo = most - gyLat.t >= GY_ALLO ? gyLat.v : gyOlvas().utolso || gyLat.v;
+            const darab = GY_HELYEK.filter(h => (gyLat.v[h] || 0) !== (v[h] || 0)).length <= 2;
+            const honnan = darab && gyLanc ? gyLanc : elozo;
+            gyLat = { v, t: most };
+            if (kedv && gyEgyezik(v, kedv)) { gyLanc = null; jegyez(honnan); }
+            else gyLanc = darab ? honnan : null;
+        } else {
+            if (gyLanc && most - gyLat.t >= GY_LANC) gyLanc = null;
+            if (most - gyLat.t >= GY_ALLO) jegyez(gyLanc || v);
+        }
+        if (!kedv || !gyEgyezik(v, kedv)) return;
+        const t = gyOlvas();
+        if (!t.utolso || gyEgyezik(t.utolso, kedv) || (t.elozo && gyEgyezik(t.elozo, t.utolso))) return;
+        t.elozo = t.utolso; t.felvett = v; gyIr(t);
+    }
+    let gyElso = false;
     function gyFrissit() {
         if (!gyGomb) return;
-        const e = gyValasztott();
-        gyGomb.style.display = e ? "" : "none";
-        if (gyCsik) gyCsik.style.display = e ? "" : "none";
-        if (!e) return;
-        const rajta = gyRajta();
-        const ikon = rajta ? GY_IKON_VISSZA : GY_IKON_GYORS;
+        gyMasolat();
+        gyKovet();
+        const lat = !gyElso;
+        gyGomb.style.display = lat ? "" : "none";
+        if (gyCsik) gyCsik.style.display = lat ? "" : "none";
+        if (!lat) return;
+        const vissza = gyVisszaE(), e = gyValasztott();
+        const ikon = vissza ? GY_IKON_VISSZA : e ? GY_IKON_KEDVENC : GY_IKON_GYORS;
         if (gyBelso.__ikon !== ikon) { gyBelso.__ikon = ikon; gyBelso.style.backgroundImage = ikon + "," + (gyBelso.__folott ? GY_FOLOTT : GY_ALAP); }
-        const szov = rajta ? "Vissza a korábbi ruhádhoz" : "Gyorsasági szett felvétele: <b>" + String(e.name).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]) + "</b>";
-        if (gyGomb.__szov !== szov) { gyGomb.__szov = szov; try { if (gyGomb._mpopup) gyGomb._mpopup.text = szov; else W.jQuery(gyGomb).addMousePopup(szov); } catch (x) { gyGomb.title = rajta ? "Vissza a korábbi ruhádhoz" : "Gyorsasági szett felvétele: " + e.name; } }
+        const esc = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]);
+        const szov = vissza ? "Vissza a korábbi ruhádhoz" : e ? "Kedvenc gyors szett felvétele: <b>" + esc(e.name) + "</b>" : "Leggyorsabb ruha felvétele (Munkaruha-választó)";
+        if (gyGomb.__szov !== szov) { gyGomb.__szov = szov; try { if (gyGomb._mpopup) gyGomb._mpopup.text = szov; else W.jQuery(gyGomb).addMousePopup(szov); } catch (x) { gyGomb.title = szov.replace(/<[^>]*>/g, ""); } }
     }
     function gyKatt() {
-        if (gyDolgozik) return;
-        const e = gyValasztott();
-        if (!e) { gyUzen("Előbb válaszd ki a gyors szettet a csomag beállításaiban (Munkaruha-választó, Gyorsasági szett gomb)."); return; }
+        if (gyDolgozik || gyElso) return;
+        gyKovet();
+        const vissza = gyVisszaE();
         gyDolgozik = true;
         const vege = () => { gyDolgozik = false; gyFrissit(); };
-        if (!gyRajta()) {
-            const t = gyOlvas(); t.elozo = gyViselt(); gyIr(t);
-            W.EquipManager.switchEquip(e.equip_manager_id);
-            gyVar(gyRajta, 8000, ok => { if (!ok) { const t2 = gyOlvas(); delete t2.elozo; gyIr(t2); } vege(); });
-            return;
-        }
-        const t = gyOlvas();
-        if (!t.elozo) { gyUzen("Nincs megjegyzett korábbi ruha: nem tudom, mi volt rajtad a gyorsszett előtt."); return vege(); }
-        gyVisszaad(t.elozo, (ok, hiany) => {
-            const t2 = gyOlvas(); delete t2.elozo; gyIr(t2);
+        gyListaBetolt(jo => {
+            try {
+                if (!jo) { gyUzen("A mentett szettek listája nem töltődött be, próbáld újra."); return vege(); }
+                const id = gyId(), e = id ? gyKeres(gySzettek() || [], id) : null;
+                const eltunt = id > 0 && !e && gyOlvas().nincs !== id;
+                if (id && !e) gyNincsMeg(id); else gyMasolat();
+                if (vissza) return gyVisszaValt(vege);
+                if (e) return gyKedvenc(e, vege);
+                gyMunkaruha(eltunt, vege);
+            } catch (x) { csBelsoHiba("kenyelem:gyors-katt", x); vege(); }
+        });
+    }
+    function gyKedvenc(e, vege) {
+        if (gyRajta()) { gyUzen("Már a kedvenc gyors szetted van rajtad."); return vege(); }
+        const t = gyOlvas(); t.elozo = t.utolso = gyViselt(); t.felvett = gyTargyai(e); gyIr(t);
+        W.EquipManager.switchEquip(e.equip_manager_id);
+        gyVar(gyRajta, 8000, ok => { if (!ok) { const t2 = gyOlvas(); delete t2.elozo; delete t2.felvett; gyIr(t2); } vege(); });
+    }
+    function gyMunkaruha(eltunt, vege) {
+        const m = gyVillam(), elotte = gyViselt();
+        if (!m || !m.villam()) { gyUzen("A Munkaruha-választó most nem tud öltöztetni, próbáld újra."); return vege(); }
+        if (eltunt) gyUzen("A kedvenc gyors szetted már nincs meg, ezért a leggyorsabb ruhát veszem fel. Új kedvencet a csomag beállításaiban választhatsz.");
+        let nyugi = 0;
+        gyVar(() => { if (m.villamDolgozik()) { nyugi = 0; return false; } nyugi = nyugi || Date.now(); return Date.now() - nyugi >= 2000; }, 60000, () => {
+            const most = gyViselt();
+            if (!gyEgyezik(elotte, most)) { const t = gyOlvas(); t.elozo = elotte; t.felvett = most; gyIr(t); }
+            vege();
+        });
+    }
+    function gyVisszaValt(vege) {
+        gyVisszaad(gyOlvas().elozo, (ok, hiany) => {
+            const t = gyOlvas(); delete t.elozo; delete t.felvett; gyIr(t);
             if (hiany.length) gyUzen("A korábbi ruhádból néhány tárgy már nincs meg: " + hiany.map(gyNev).join(", "), W.UserMessage.TYPE_ERROR);
             vege();
         });
@@ -5106,19 +5206,29 @@ function modulKenyelem(K) {
         if (gyFigyelo) { try { gyFigyelo.disconnect(); } catch (e) {  } gyFigyelo = null; }
         if (gyGomb) { try { W.jQuery(gyGomb).removeMousePopup(); } catch (e) {  } gyGomb.remove(); gyGomb = null; gyBelso = null; }
         if (gyCsik) { gyCsik.remove(); gyCsik = null; }
-        gyFent = 0;
+        gyFent = 0; gyLat = null; gyLanc = null;
     }
     function gyIndit() {
         if (gyGomb) { gyFrissit(); return true; }
         if (!(W.EquipManager && W.Wear && W.Bag && W.Bag.loaded && W.Character && W.Character.playerId && W.UserMessage && document.getElementById("ui_character_container"))) return false;
-        if (!(Number(K.ertek("gyorsSzett")) > 0)) return true;
-        gyListaBetolt(() => { if (K.be("ruha") && K.be("gyors") && !gyGomb) gyEpit(); });
+        gyElso = gyId() > 0 && !gyValasztott() && gyOlvas().nincs !== gyId();
+        gyEpit();
+        if (gyElso) gyListaBetolt(jo => {
+            gyElso = false;
+            if (jo && !gyKeres(gySzettek() || [], gyId())) gyNincsMeg(gyId());
+            gyFrissit();
+        });
         return true;
     }
+    let gyListaHiba = false, gyListaFriss = false;
     function gySzettHTML(kulcs) {
         const l = gySzettek();
         const esc = x => String(x == null ? "" : x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
-        if (!l) { gyListaBetolt(() => K.jelez()); return '<span class="cs-mezo">Mentett gyors szett: a lista betöltése…</span>'; }
+        if (!l || (!l.length && !gyListaFriss)) {
+            if (gyListaHiba) return '<span class="cs-mezo">Mentett gyors szett: a lista nem töltődött be. Nyisd meg a Felszerelés kezelőt.</span>';
+            gyListaBetolt(jo => { gyListaHiba = !jo; gyListaFriss = jo; K.jelez(); });
+            return '<span class="cs-mezo">Mentett gyors szett: a lista betöltése…</span>';
+        }
         const most = Number(K.ertek(kulcs)) || 0;
         const opc = ['<option value="0">(nincs)</option>'].concat(l.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "hu"))
             .map(e => '<option value="' + esc(e.equip_manager_id) + '"' + (Number(e.equip_manager_id) === most ? " selected" : "") + ">" + esc(e.name) + "</option>"));
@@ -9367,17 +9477,27 @@ function modulMunkaruha(K) {
         if (l && l.length) kesz(l);
         else szettLista(kesz);
     }
-    function kedvencRajta(sz)
+    function kedvencTargyai(sz)
     {
-        if (!sz) return false;
-        var van = false;
+        var ki = {};
         for (var i = 0; i < Wear.slots.length; i++)
         {
             var s = Wear.slots[i];
-            if (!sz[s]) continue;
+            var id = (s === 'foot' && ('food' in sz)) ? sz.food : sz[s];
+            if (id) ki[s] = Number(id);
+        }
+        return ki;
+    }
+    function kedvencRajta(sz)
+    {
+        if (!sz) return false;
+        var t = kedvencTargyai(sz);
+        var van = false;
+        for (var s in t)
+        {
             van = true;
             var w = Wear.wear[s];
-            if (!w || Number(w.getId()) !== Number(sz[s])) return false;
+            if (!w || Number(w.getId()) !== t[s]) return false;
         }
         return van;
     }
@@ -9404,7 +9524,7 @@ function modulMunkaruha(K) {
                 {
                     var sz = lista[i];
                     if (!sz) return;
-                    kedvencIr(hely, { id: sz.equip_manager_id, nev: String(sz.name || '') });
+                    kedvencIr(hely, { id: sz.equip_manager_id, nev: String(sz.name || ''), t: kedvencTargyai(sz) });
                     kedvencFelirat(gomb, hely);
                 });
                 sb.show(e);
@@ -9429,8 +9549,16 @@ function modulMunkaruha(K) {
         var k = kedvencOlvas(hely), sz = null;
         var l = (EquipManager && EquipManager.list) || [];
         if (k && k.id != null)
+        {
             for (var i = 0; i < l.length; i++)
                 if (String(l[i].equip_manager_id) === String(k.id)) sz = l[i];
+            if (l.length)
+            {
+                var uj = sz ? kedvencTargyai(sz) : null;
+                if (JSON.stringify(uj) !== JSON.stringify(k.t || null)) kedvencIr(hely, uj ? { id: k.id, nev: k.nev, t: uj } : { id: k.id, nev: k.nev });
+            }
+            else sz = k.t || null;
+        }
         var rajta = false;
         try
         {
@@ -9589,7 +9717,7 @@ function modulMunkaruha(K) {
             return;
         }
         var h = kedvencHely(ab);
-        if (h) kedvencGombok(ab, 'erod', h.jobb - KEDVENC_SZELES, h.fent);
+        if (h) kedvencGombok(ab, 'erod', h.jobb - KEDVENC_SZELES - (ab.querySelector('.ef-gombok') ? 33 : 0), h.fent);
     }
     var EK = OSZTALY + '-ek';
     var EK_KEPEK = ['head', 'body', 'right_arm'];
@@ -9869,7 +9997,7 @@ function modulMunkaruha(K) {
     };
     var OH_HELY_KULCS = 'smcz-munkaruha-osszehas-hely';
     var OH_SZURO_KULCS = 'smcz-munkaruha-osszehas-szuro';
-    var OH_MERLEG = '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25"><rect width="25" height="25" rx="4" fill="#8a6a3a"/>' +
+    var OH_MERLEG = '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25">' +
         '<g fill="none" stroke="#fff6e0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5v14M8 21h9M6 8h13"/>' +
         '<path d="M6 8l-3 6h6zM19 8l-3 6h6z"/></g><circle cx="12.5" cy="5" r="1.3" fill="#fff6e0"/></svg>';
     var OH_SZAZALEK = ['experience', 'drop', 'luck', 'dollar', 'regen', 'speed', 'pray'];
@@ -11381,7 +11509,7 @@ function modulMunkaruha(K) {
         var l = document.createElement('div');
         l.className = 'menulink';
         l.title = 'Ruha-összehasonlító';
-        l.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(OH_MERLEG) + '")';
+        csMenuLap(l, 'data:image/svg+xml,' + encodeURIComponent(OH_MERLEG));
         l.addEventListener('click', csVedett(function ()
         {
             ohMegnyit();
@@ -11461,7 +11589,7 @@ function modulMunkaruha(K) {
     return { frissit, allapot, fut: () => indult && !masFut, villam: () => (kulsoVillam ? kulsoVillam() : false), villamKesz: () => !!kulsoVillam, villamDolgozik: () => (kulsoDolgozik ? kulsoDolgozik() : false) };
 }
 function modulFegyverbe(K) {
-    function eredeti() {
+    function eredeti(atvesz) {
   'use strict';
 var ErodharcMag = (function () {
   'use strict';
@@ -11527,6 +11655,7 @@ var ErodharcMag = (function () {
         elet: c.health,
         pozicio: c.position,
         kezdoPozicio: c.position,
+        ablakPozicio: c.dead ? null : c.position,
         celCella: c.destinycell,
         online: null,
         csere: false,
@@ -11833,7 +11962,7 @@ var ErodharcMag = (function () {
     'connection_opened', 'connection_closed', 'connection_error'];
   var HO_KOROK = 3;
   var VILAG = String((location && location.hostname) || '').toLowerCase();
-  var VILAGOS = { ruha_tar: 1, varos_tar: 1, harc_ertek: 1, eh_archiv: 1, harc_mentes: 1 };
+  var VILAGOS = { ruha_tar: 1, varos_tar: 1, harc_ertek: 1, eh_archiv: 1, harc_mentes: 1, kovetett: 1 };
   function kulcs(k) { return VILAGOS[k] && VILAG ? k + '@' + VILAG : k; }
   function olvas(k, alap) { try { var v = GM_getValue(kulcs(k)); return v === undefined ? alap : v; } catch (e) { return alap; } }
   function ir(k, v) { try { GM_setValue(kulcs(k), v); } catch (e) { } }
@@ -11886,7 +12015,7 @@ var ErodharcMag = (function () {
     var m = ErodharcMag.uj(), ctx = {};
     magok[fortId] = { mag: m, ctx: ctx };
     m.figyel(function (tipus, adat) {
-      if (tipus === 'vege') { try { harcErtekMent(adat); } catch (e) { hiba('harc vége mentés', e); } try { savHarcVege(fortId, m.allapot()); } catch (e) { hiba('sáv vége', e); } try { mentesTorol(fortId); } catch (e) { } }
+      if (tipus === 'vege') { try { savHarcVege(fortId, m.allapot()); } catch (e) { hiba('sáv vége', e); } try { mentesTorol(fortId); } catch (e) { } }
       if (tipus === 'kor') {
         try {
           var sz0 = adat.szam, ut = korUtolso[fortId];
@@ -11898,6 +12027,7 @@ var ErodharcMag = (function () {
           if (ut == null || sz0 > ut) korUtolso[fortId] = sz0;
           korSzamolt[fortId] = (korSzamolt[fortId] || 0) + 1;
         } catch (e) { hiba('kör számláló', e); }
+        try { if (fortId === aktivFort) kozbenKovet(); } catch (e) { hiba('harci jel', e); }
         try { savKorVege(fortId, m.allapot(), adat); } catch (e) { hiba('sáv kör', e); }
         try { mentesIr(fortId, m.allapot()); } catch (e) { hiba('mentés', e); }
       }
@@ -12069,7 +12199,7 @@ var ErodharcMag = (function () {
       sz1 = 'várhatóan ' + v.length + ' társad lövi';
       sz2 = 'Láthatja: ' + l.length + ' társad';
     }
-    if (ott) fej = [ott === sajat ? 'Te' : esc(ott.nev), fmt(Math.max(0, ott.elet)) + ' / ' + fmt(ott.eletMax) + ' ÉP'];
+    if (ott) fej = [ott === sajat ? 'Te' : esc(ott.nev), !kapcs.bub_ep_be ? '' : fmt(Math.max(0, ott.elet)) + ' / ' + fmt(ott.eletMax) + ' ÉP', kapcs.bub_oszt_be && ott.osztalyKulcs ? esc(osztNevek()[ott.osztalyKulcs] || '') : ''];
     v.forEach(function (p) { gy.push([p, '#ff2a1a', false]); });
     nevek = v.length ? nevL(v) : '';
     if (!v.length) kozel = false;
@@ -12079,7 +12209,7 @@ var ErodharcMag = (function () {
       s.push('<circle cx="' + x + '" cy="' + y + '" r="9" fill="none" stroke="#000" stroke-width="3.4" stroke-opacity=".6"/><circle cx="' + x + '" cy="' + y + '" r="9" fill="none" stroke="' + g[1] + '" stroke-width="2"' + sd + '/>');
     });
     var hossz = function (t) { return String(t).replace(/&[a-z]+;/g, 'x').length; };
-    var sorok = fej ? [[fej[0] + '<tspan dx="6" font-size="9.5" fill="#7a0f0a">' + fej[1] + '</tspan>', 10.5, '#2a170a', 'bold', 0, hossz(fej[0]) * 6.2 + 6 + hossz(fej[1]) * 5.7],
+    var sorok = fej ? [[fej[0] + (fej[2] ? '<tspan dx="5" font-size="9.5" font-weight="normal" fill="#5a4a30">' + fej[2] + '</tspan>' : '') + (fej[1] ? '<tspan dx="6" font-size="9.5" fill="#7a0f0a">' + fej[1] + '</tspan>' : ''), 10.5, '#2a170a', 'bold', 0, (fej[2] ? 21 + hossz(fej[2]) * 5.3 : 0) + hossz(fej[0]) * 6.2 + 6 + hossz(fej[1]) * 5.7],
       [sz1, 9.5, '#2a170a', 'normal', 5.4]] : [[sz1, 10.5, '#2a170a', 'bold', 6.2]];
     if (nevek) sorok.push([nevek, 9.5, '#b3201a', 'normal', 5.4]);
     if (sz3) sorok.push([sz3, 9.5, '#7a5a00', 'normal', 5.4]);
@@ -12091,7 +12221,8 @@ var ErodharcMag = (function () {
     if (ly < 2) ly = ey + cs + 6;
     s.push('<rect x="' + lx + '" y="' + ly + '" width="' + w + '" height="' + h + '" rx="4" fill="#f8ecd0" stroke="#3a2210" stroke-width="1.5"/>');
     sorok.forEach(function (r, i) {
-      s.push('<text x="' + (lx + 5) + '" y="' + (ly + 12 + i * 12) + '" font-size="' + r[1] + '" font-weight="' + r[3] + '" fill="' + r[2] + '" font-family="Arial">' + r[0] + '</text>');
+      var jel = i === 0 && fej && fej[2]; if (jel) s.push('<g transform="translate(' + (lx + 4) + ' ' + (ly + 2.2) + ')"><rect width="13" height="11.5" rx="1.5" fill="' + JEL_SZIN[ott === sajat ? 's' : ott.tamado ? 't' : 'v'] + '" stroke="#000" stroke-width=".7"/><g transform="translate(1.6 1.3)">' + osztJel(ott.osztalyKulcs, ott === sajat ? 's' : ott.tamado ? 't' : 'v') + '</g></g>');
+      s.push('<text x="' + (lx + (jel ? 21 : 5)) + '" y="' + (ly + 12 + i * 12) + '" font-size="' + r[1] + '" font-weight="' + r[3] + '" fill="' + r[2] + '" font-family="Arial">' + r[0] + '</text>');
     });
     s.push('</svg>');
     return s.join('');
@@ -12110,7 +12241,7 @@ var ErodharcMag = (function () {
     reteg = document.createElement('div');
     reteg.className = 'ef-reteg';
     reteg.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none';
-    ['felk', 'felkJel', 'zona'].forEach(function (n) {
+    ['felk', 'felkJel', 'zona', 'kiem'].forEach(function (n) {
       var d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
       reteg.appendChild(d); alReteg[n] = d;
     });
@@ -12138,10 +12269,12 @@ var ErodharcMag = (function () {
         if (c !== egerCella) { egerCella = c; egerRajz(); sorJelol(egerCella); }
       } catch (er) { hiba('egér', er); }
     }, "fegyverbe:mousemove"), { passive: true });
+    t.addEventListener('click', csVedett(function () { if (harcAllapot) setTimeout(function () { try { lapNev(); } catch (e) { hiba('karakterlap', e); } }, 40); }, "fegyverbe:click"), { passive: true });
     t.addEventListener('mouseleave', csVedett(function () { egerCella = null; egerRajz(); nativBuborek(false); sorJelol(null); }, "fegyverbe:mouseleave"), { passive: true });
   }
   function egerRajz() {
     if (!reteg || !alReteg.eger) { nativBuborek(false); return; }
+    try { egerElore(); } catch (e) { hiba('egér alatti karakter', e); }
     var A = aktivAllapot(), m = aktivFort ? arnyek[aktivFort] : null;
     var html = harcAllapot && beall.buborek && A && m && m.kesz && egerCella != null ? egerSvg(A, m, egerCella) : '';
     beallit('eger', html);
@@ -12168,17 +12301,26 @@ var ErodharcMag = (function () {
         'Védő: előbb lősz, aztán lépsz, a támadók már a célcelládra lőnek. Támadó: a védők a mostani cellád lövik, a lépés a következő körre számít.' },
     { nev: 'panel', akcio: true,
       ikon: '<svg width="20" height="20" viewBox="0 0 21 21"><rect x="3" y="3" width="15" height="15" rx="2" fill="#fbf1d6" stroke="#3a2210"/><path d="M6 7h9M6 10.5h9M6 14h6" stroke="#3a2210" stroke-width="1.6"/><circle cx="15.5" cy="14" r="2.5" fill="#c0151b"/></svg>',
-      cim: 'Most panel nyitása / zárása: ami ebben a körben fontos (állás, előző kör, ki lőhet rád, veszélyben, tétlenek) + Statisztika fül' }
+      cim: 'Most panel nyitása / zárása: ami ebben a körben fontos (állás, előző kör, ki lőhet rád, veszélyben, tétlenek) + Statisztika fül' },
+    { nev: 'beallit', akcio: true, cim: 'Beállítások: osztályjelek, karakterlap, üzenetsáv' }
   ];
   var beall = {};
   GOMBOK.forEach(function (g) { if (!g.akcio) beall[g.nev] = olvas(g.kulcs, g.alap); });
-  var GOMB = { bal: 26, fent: 33, meret: 25, res: 10 };
+  var GOMB = { bal: 26, fent: 33, meret: 25, res: 10, beall: 698 };
   var GOMB_IKON = {
     jeloles: '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25"><circle cx="12.5" cy="12.5" r="6.8" fill="none" stroke="#1a0d05" stroke-width="3.6"/><circle cx="12.5" cy="12.5" r="6.8" fill="none" stroke="#f0e6c0" stroke-width="1.8"/><circle cx="12.5" cy="12.5" r="2.4" fill="#d01010" stroke="#1a0d05" stroke-width="1"/></svg>',
     zona: '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25"><rect x="6.5" y="6.5" width="12" height="12" fill="#1a0d05"/><rect x="7" y="7" width="5" height="5" fill="#4caa3a"/><rect x="13" y="7" width="5" height="5" fill="#e0c830"/><rect x="7" y="13" width="5" height="5" fill="#ee8a1a"/><rect x="13" y="13" width="5" height="5" fill="#d01a10"/></svg>',
     buborek: '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25"><path d="M5.5 6.5h14v9h-7l-3.5 3.5v-3.5h-3.5z" fill="#f0e6c0" stroke="#1a0d05" stroke-width="1.1" stroke-linejoin="round"/><circle cx="9" cy="11" r="1.2" fill="#d01010"/><circle cx="12.5" cy="11" r="1.2" fill="#d01010"/><circle cx="16" cy="11" r="1.2" fill="#d01010"/></svg>',
-    panel: '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25"><rect x="7" y="5.5" width="11" height="14" fill="#f0e6c0" stroke="#1a0d05" stroke-width="1"/><path d="M9 9h7M9 12h7M9 15h5" stroke="#5a3a1c" stroke-width="1.3"/></svg>'
+    panel: '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25"><rect x="7" y="5.5" width="11" height="14" fill="#f0e6c0" stroke="#1a0d05" stroke-width="1"/><path d="M9 9h7M9 12h7M9 15h5" stroke="#5a3a1c" stroke-width="1.3"/></svg>',
+    beallit: '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25"><path d="' + fogasKerek(12.5, 12.5, 7.4, 5.2) + '" fill="#f0e6c0" stroke="#1a0d05" stroke-width="1" stroke-linejoin="round"/><circle cx="12.5" cy="12.5" r="2.3" fill="#3a2210" stroke="#1a0d05" stroke-width=".8"/></svg>'
   };
+  function fogasKerek(cx, cy, kulso, belso) {
+    var l = [];
+    for (var i = 0; i < 8; i++) [[-0.2, kulso], [0.2, kulso], [0.26, belso], [0.525, belso]].forEach(function (q) {
+      var a = i * Math.PI / 4 + q[0]; l.push((cx + q[1] * Math.sin(a)).toFixed(1) + ' ' + (cy - q[1] * Math.cos(a)).toFixed(1));
+    });
+    return 'M' + l.join('L') + 'Z';
+  }
   var gombKep = null, gombKepAllapot = 0, ikonKep = {};
   function gombKepTolt() {
     if (gombKepAllapot) return;
@@ -12248,11 +12390,14 @@ var ErodharcMag = (function () {
     ['mousedown', 'pointerdown', 'touchstart', 'dblclick'].forEach(function (ev) { gombDoboz.addEventListener(ev, csVedett(function (e) { e.stopPropagation(); }, "fegyverbe:ev")); });
     GOMBOK.forEach(function (g) {
       g.katt = function () {
+        if (g.nev === 'beallit') { beallValt(); return; }
         if (g.akcio) { panelValt(); return; }
         beall[g.nev] = !beall[g.nev]; ir(g.kulcs, beall[g.nev]); valtozott = true; gombAllapot(); frissit(); if (g.nev === 'buborek') egerRajz();
       };
       gombDoboz.appendChild(gombKeszit(g));
     });
+    nevKiem();
+    gombok.beallit.style.position = 'absolute'; gombok.beallit.style.top = '0'; gombok.beallit.style.left = (GOMB.beall - GOMB.bal) + 'px';
     ablak.appendChild(gombDoboz);
     gombAllapot();
   }
@@ -12283,10 +12428,374 @@ var ErodharcMag = (function () {
   }
   function gombAllapot() {
     Object.keys(gombok).forEach(function (n) {
-      var be = n === 'panel' ? panelNyitva() : n === 'jeloles' ? jelolesBe : beall[n];
+      var be = n === 'beallit' ? true : n === 'panel' ? panelNyitva() : n === 'jeloles' ? jelolesBe : beall[n];
       gombok[n].style.opacity = be ? '1' : '.5';
     });
   }
+  var jelElott = olvas('jel_elott_be', false);
+  var SAV_NEZET = [['nativ', 'Csak natív', 'a script nem ír az üzenetsávba'],
+    ['reszletes', 'Részletes', 'a te lövésed, kik lőttek rád, a következő kör, összegzés'],
+    ['tomor', 'Tömör', 'az előző kör egy sorban, alatta az összegzés']];
+  var jelKozben = olvas('jel_kozben_be', false);
+  var lapKorBe = olvas('lap_kor_be', true);
+  var kapcs = {}; [['kiem_be', false], ['kovet_be', false], ['nev_kiem_be', false], ['bub_oszt_be', true], ['bub_ep_be', true], ['lap_nev_be', true], ['keres_be', false]].forEach(function (k) { kapcs[k[0]] = !!olvas(k[0], k[1]); });
+  var savNezet = olvas('sav_nezet', 'tomor');
+  if (!SAV_NEZET.some(function (n) { return n[0] === savNezet; })) savNezet = 'reszletes';
+  var beallEl = null;
+  function beallHtml() {
+    var sor = function (kor, be, adat, nev, cim) { return '<div class="so" data-efb="' + adat + '"' + (cim ? ' title="' + esc(cim) + '"' : '') + '><i class="' + (kor ? 'o' : '') + (be ? ' be' : '') + '">' + (be && !kor ? '✓' : '') + '</i>' + nev + '</div>'; };
+    var uj = function (k, nev, cim) { return sor(false, kapcs[k], 'k:' + k, nev, cim); };
+    return '<b>Térképen</b>' + sor(false, jelElott, 'elott', 'Osztályjelek harc előtt', 'a pöttyök helyén: két puska = katona, két kalapács = munkás, két hatlövetű = párbajhős, térkép = kalandor, pohár tej = zöldfülű') +
+      sor(false, jelKozben, 'kozben', 'Osztályjelek harc közben', 'a natív pötty helyén; az életerőcsík és a zöld online pötty megmarad') +
+      uj('kiem_be', 'Osztály kiemelése', 'a Statisztika fül osztálylétszámaira állva vagy kattintva a térképen kiemeli az osztály tagjait') +
+      uj('kovet_be', 'Követett játékosok jelölése', 'csillag a Statisztika fülön a név előtt; a megjelölt játékos kék gyűrűt kap a térképen') +
+      uj('nev_kiem_be', 'Szektornevek kiemelése', 'a játék szektorneveit sötét körvonallal, jól olvashatóan mutatja; a neveket a játék saját gombja kapcsolja, az egér alatti karakter a név fölé kerül') +
+      '<b>Egér buborék</b>' + uj('bub_oszt_be', 'Osztály jele és neve') + uj('bub_ep_be', 'Életerő') +
+      '<b>Karakterlap harc közben</b>' + sor(false, lapKorBe, 'lap', 'Előző kör és összesítés', 'a pöttyre kattintva a jobb oldali lap alján: okozott, talált, kapott, kitért') +
+      uj('lap_nev_be', 'Névre kattintva profil', 'a jobb oldali lapon a játékos nevére kattintva megnyílik a profilja') +
+      '<b>Statisztika fül</b>' + uj('keres_be', 'Játékoskereső') +
+      '<b>Üzenetsáv harc közben</b>' + SAV_NEZET.map(function (n) { return sor(true, savNezet === n[0], 'sav:' + n[0], n[1], n[2]); }).join('');
+  }
+  function beallZar() { if (beallEl && beallEl.parentNode) beallEl.parentNode.removeChild(beallEl); beallEl = null; }
+  function beallValt() {
+    if (beallEl && document.contains(beallEl)) { beallZar(); return; }
+    var ablak = gombDoboz && gombDoboz.parentNode; if (!ablak) return;
+    cssBe();
+    var d = document.createElement('div'); d.className = 'ef-beall'; d.innerHTML = beallHtml();
+    d.style.left = (GOMB.bal + gombok.beallit.offsetLeft + GOMB.meret - 215) + 'px'; d.style.top = (GOMB.fent + GOMB.meret + 4) + 'px';
+    ['mousedown', 'pointerdown', 'touchstart', 'dblclick'].forEach(function (ev) { d.addEventListener(ev, csVedett(function (e) { e.stopPropagation(); }, "fegyverbe:ev")); });
+    d.addEventListener('click', csVedett(function (e) {
+      e.stopPropagation();
+      var el = e.target.closest ? e.target.closest('[data-efb]') : null; if (!el) return;
+      var v = el.getAttribute('data-efb').split(':');
+      if (v[0] === 'elott') { jelElott = !jelElott; ir('jel_elott_be', jelElott); }
+      if (v[0] === 'kozben') { jelKozben = !jelKozben; ir('jel_kozben_be', jelKozben); kozbenRajz(); }
+      if (v[0] === 'lap') { lapKorBe = !lapKorBe; ir('lap_kor_be', lapKorBe); }
+      if (v[0] === 'k' && v[1] in kapcs) {
+        kapcs[v[1]] = !kapcs[v[1]]; ir(v[1], kapcs[v[1]]);
+        if (!kapcs.kiem_be) kiemOszt = kiemRogz = null;
+        if (!kapcs.kovet_be && statSzuro === 'kov') statSzuro = 'mind';
+        if (!kapcs.keres_be) keres = '';
+        nevKiem(); kiemRajz(); if (panelNyitva()) panelFrissit(true);
+      }
+      if (v[0] === 'sav') { savNezet = v[1]; ir('sav_nezet', savNezet); }
+      d.innerHTML = beallHtml(); valtozott = true; frissit();
+    }, "fegyverbe:click"));
+    ablak.appendChild(d); beallEl = d;
+  }
+  document.addEventListener('mousedown', csVedett(function (e) { if (beallEl && !beallEl.contains(e.target) && !(gombok.beallit && gombok.beallit.contains(e.target))) beallZar(); }, "fegyverbe:mousedown"), true);
+  var JEL_SZIN = { t: '#c3271c', v: '#2e63bd', s: '#f2bf1d' };
+  var JEL_PAR = {
+    soldier: ['M0-1.1 3-.9 4.4-.45H12.2V.4H7.8V.75H5L3.6.75.3 1.6Z', -41, 0.4, 8.2, 0.99, 1.3],
+    worker: ['M0-.6H7.4V-2.1H9.7V1.9L8.6 2.3 7.4 1.7V.6H0Z', -44, 1, 8.6, 0.98, 1.3],
+    duelist: ['M.2-1.1H2.3L2.7-1.5H4.7L5-1.05H9.6V.05H5.1L4.7.75H2.7L2.2 1.5 1.5 1.2.6 4.1-1.6 3.5-.5.6Z', -40, 0.9, 5.9, 0.98, 1.1]
+  };
+  var jelTar = {};
+  var NEV_KIEM = 'opacity:1;color:#fff0c8;text-shadow:' + ['1px 0', '-1px 0', '0 1px', '0 -1px', '1px 1px', '-1px 1px', '1px -1px', '-1px -1px', '0 2px', '2px 0', '-2px 0', '0 -2px'].map(function (h) { return h + ' 0 #140a04'; }).join();
+  function osztJel(k, szin) {
+    var kk = k + szin; if (jelTar[kk]) return jelTar[kk];
+    var hat = JEL_SZIN[szin], elo = szin === 's' ? '#2a170a' : '#fff', q = JEL_PAR[k], ki = '';
+    if (q) {
+      var egy = function (tr) { return '<path transform="' + tr + ' rotate(' + q[1] + ') scale(' + q[4] + ')" d="' + q[0] + '" fill="' + elo + '" stroke="' + hat + '" stroke-width="' + q[5] + '" paint-order="stroke" stroke-linejoin="round"/>'; };
+      ki = egy('translate(' + (10 - q[2]) + ' ' + q[3] + ') scale(-1 1)') + egy('translate(' + q[2] + ' ' + q[3] + ')');
+    } else if (k === 'adventurer') ki = '<path fill-rule="evenodd" d="M.4 1.4 3.4.4 6.6 1.4 9.6.4V7.6L6.6 8.6 3.4 7.6.4 8.6ZM3.1 1.5V6.7H3.8V1.5ZM6.2 2.3V7.5H6.9V2.3Z" fill="' + elo + '"/>';
+    else if (k === 'greenhorn') ki = '<path d="M2.1.7 2.9 8.3H7.1L7.9.7" fill="none" stroke="' + elo + '" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><path d="M2.6 3.2H7.4L6.9 8H3.1Z" fill="' + elo + '"/>';
+    return (jelTar[kk] = ki);
+  }
+  function cellaElem(el) { var c = el && el.closest ? el.closest('[class*="cell-"]') : null, m = c && /(?:^|\s)cell-(\d+)/.exec(c.className || ''); return m ? Number(m[1]) : null; }
+  function elottJelek(t, f) {
+    if (!f || !jelElott) return '';
+    var w = Math.round((t.offsetWidth || 510) / CELLA), en = W.Character || {}, sajat = cellaElem(t.querySelector('.ownchar')), cel = cellaElem(t.querySelector('.target')), c = {}, s = [];
+    f.lista.forEach(function (p) {
+      var o = p.id != null ? p.id == en.playerId : (en.name && p.nev === en.name), cella = o && sajat != null ? sajat : p.cella;
+      if (!p.osztaly || cella == null || cella < 0 || (c[cella] && !o)) return;
+      c[cella] = { k: p.osztaly, szin: o ? 's' : f.vedo ? 'v' : 't', kerek: p.szabaduszo };
+    });
+    Object.keys(c).forEach(function (i) {
+      var x = (i % w) * CELLA, y = Math.floor(i / w) * CELLA, q = c[i], celE = Number(i) === cel;
+      s.push('<g transform="translate(' + x + ' ' + y + ')"><rect x="' + (celE ? 1.2 : 0.6) + '" y="' + (celE ? 1.2 : 0.6) + '" width="' + (celE ? 12.6 : 13.8) + '" height="' + (celE ? 12.6 : 13.8) + '" rx="' + (q.kerek ? 6.9 : 2) + '" fill="' + JEL_SZIN[q.szin] + '" stroke="' + (celE ? '#ff1a0a' : '#000') + '" stroke-width="' + (celE ? 2.2 : 1) + '"/>' +
+        '<g transform="translate(' + (q.kerek ? '2.7 3.2) scale(.96' : '1.6 2.2) scale(1.18') + ')">' + osztJel(q.k, q.szin) + '</g></g>');
+    });
+    return s.length ? '<svg class="ef-elott" width="' + w * CELLA + '" height="' + (t.offsetHeight || 360) + '" xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:0;top:0">' + s.join('') + '</svg>' : '';
+  }
+  var kozbenEl = null, kozbenSvg = null, kozbenG = {}, kozbenPar = {}, kozbenOra = 0, kozbenKor = 0, lapSzerint = null;
+  function kozbenLe() { if (kozbenEl && kozbenEl.parentNode) kozbenEl.parentNode.removeChild(kozbenEl); kozbenEl = kozbenSvg = null; kozbenG = {}; kozbenPar = {}; kozbenHely = {}; animTar = {}; }
+  var kozbenHely = {}, kozbenAll = new WeakMap(), kozbenMozd = 0;
+  function kozbenMozog() { var m = Date.now(); return m - kozbenKor < 8000 || m - kozbenMozd < 5000; }
+  function kozbenNezMozgas(ret, tr) {
+    var volt = false;
+    Object.keys(kozbenPar).forEach(function (id) {
+      var q = kozbenPar[id]; if (q.el.parentNode !== ret) return;
+      var b = q.el.getBoundingClientRect(), x = b.left - tr.left, y = b.top - tr.top;
+      if (q.lx != null && (Math.abs(q.lx - x) > 0.4 || Math.abs(q.ly - y) > 0.4)) volt = true;
+      q.lx = x; q.ly = y;
+    });
+    if (volt) kozbenMozd = Date.now();
+  }
+  function kozbenParosit(ret, tr, M, elok) {
+    var most = Date.now(), nyugi = !kozbenMozog(), foglalt = new Set(), szabad = [], hianyzik = [], cella = {};
+    var kozep = function (q) { return { x: q.left - tr.left + q.width / 2, y: q.top - tr.top + q.height / 2 }; };
+    Object.keys(kozbenPar).forEach(function (id) { if (kozbenPar[id].el.parentNode !== ret) delete kozbenPar[id]; });
+    elok.forEach(function (p) {
+      var q = kozbenPar[p.karakterId];
+      if (q && nyugi) {
+        var k = kozep(q.el.getBoundingClientRect());
+        if (Math.abs(k.x - (p.pozicio % M.w) * CELLA - 7.5) > 5 || Math.abs(k.y - Math.floor(p.pozicio / M.w) * CELLA - 7.5) > 5) { kozbenAll.delete(q.el); delete kozbenPar[p.karakterId]; q = null; }
+      }
+      if (!q) hianyzik.push(p);
+    });
+    if (!hianyzik.length) return;
+    Object.keys(kozbenPar).forEach(function (id) { foglalt.add(kozbenPar[id].el); });
+    for (var i = 0; i < ret.children.length; i++) {
+      var e = ret.children[i]; if (foglalt.has(e)) continue;
+      var b = e.getBoundingClientRect(); if (b.width < 6 || b.width > 24 || b.height < 6 || b.height > 24) continue;
+      var c = kozep(b), a = kozbenAll.get(e);
+      if (!a || Math.abs(a.x - c.x) > 0.4 || Math.abs(a.y - c.y) > 0.4) { if (a) kozbenMozd = most; a = { x: c.x, y: c.y, ido: most }; kozbenAll.set(e, a); }
+      var o = { el: e, x: c.x, y: c.y, w: b.width, h: b.height }; szabad.push(o);
+      var cx = Math.floor(c.x / CELLA), cy = Math.floor(c.y / CELLA);
+      if ((nyugi || most - a.ido > 200) && cx >= 0 && cy >= 0 && cx < M.w && Math.abs(c.x - cx * CELLA - 7.5) < 3 && Math.abs(c.y - cy * CELLA - 7.5) < 3) cella[cy * M.w + cx] = o;
+    }
+    var par = function (p, o, dx, dy) { o.kesz = true; kozbenPar[p.karakterId] = { el: o.el, dx: dx, dy: dy }; };
+    hianyzik = hianyzik.filter(function (p) {
+      var o = cella[p.pozicio]; if (!o || o.kesz) return true;
+      par(p, o, o.x - o.w / 2 - (p.pozicio % M.w) * CELLA, o.y - o.h / 2 - Math.floor(p.pozicio / M.w) * CELLA); return false;
+    });
+    if (nyugi) return;
+    hianyzik.forEach(function (p) {
+      var h = kozbenHely[p.karakterId], jo = null, tav = 6; if (!h) return;
+      szabad.forEach(function (o) { var d = Math.max(Math.abs(o.x - h.x - 7.5), Math.abs(o.y - h.y - 7.5)); if (!o.kesz && d < tav) { tav = d; jo = o; } });
+      if (jo) par(p, jo, (CELLA - jo.w) / 2, (CELLA - jo.h) / 2);
+    });
+  }
+  function nevKiem() { if (kapcs.nev_kiem_be) cssBe(); document.documentElement.classList.toggle('ef-nevkiem', kapcs.nev_kiem_be); }
+  function lathatoElem(e) { var c = W.getComputedStyle(e); return c.display !== 'none' && c.visibility !== 'hidden' && Number(c.opacity) > 0.05; }
+  var animTar = {};
+  function natCel(e) { var m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/.exec(e.style && e.style.transform || ''); return m ? { x: Number(m[1]), y: Number(m[2]) } : null; }
+  function animMasol(d, a) {
+    try {
+      var kf = a.effect.getKeyframes().map(function (o) { var n = {}; Object.keys(o).forEach(function (k) { if (k !== 'computedOffset' && o[k] != null) n[k] = o[k]; }); return n; });
+      var m = d.animate(kf, a.effect.getTiming());
+      if (a.playbackRate !== 1) m.playbackRate = a.playbackRate;
+      return m;
+    } catch (e) { return null; }
+  }
+  function animIgazit(x) { var k = x[0].startTime; if (k != null && (x[1].startTime == null || Math.abs(x[1].startTime - k) > 0.01)) x[1].startTime = k; }
+  function animTorol(id) { var T = animTar[id]; if (!T) return; if (T.d.parentNode) T.d.parentNode.removeChild(T.d); delete animTar[id]; }
+  function animRajz(A, M, ret) {
+    var most = Date.now(), cellak = {}, info = new Map(), el0 = null, i;
+    for (i = 0; i < ret.children.length; i++) {
+      var e = ret.children[i], c = natCel(e); if (!c) continue;
+      if (!el0) el0 = { x: e.offsetLeft, y: e.offsetTop };
+      var ox = Math.floor((el0.x + c.x + 2) / CELLA), oy = Math.floor((el0.y + c.y + 2) / CELLA), q = { el: e, cella: oy * M.w + ox, dx: ox * CELLA - el0.x - c.x, dy: oy * CELLA - el0.y - c.y };
+      info.set(e, q); (cellak[q.cella] = cellak[q.cella] || []).push(q);
+    }
+    if (!el0 || typeof ret.getAnimations !== 'function' || typeof ret.animate !== 'function') { Object.keys(animTar).forEach(animTorol); return false; }
+    var futo = new Map(), fut = false;
+    ret.getAnimations({ subtree: true }).forEach(function (a) {
+      var t = a.effect && a.effect.target; if (!t || a.playState === 'idle') return;
+      if (a.playState === 'running' || a.pending) fut = true;
+      if (!futo.has(t)) futo.set(t, []); futo.get(t).push(a);
+    });
+    if (fut) kozbenMozd = most;
+    var mozog = kozbenMozog(), sajat = sajatJatekos(A), foglalt = new Set();
+    var kieso = function (p) { return p.halott && mozog && p.kiesettKor === A.kor; };
+    A.jatekosok.forEach(function (p) {
+      var T = animTar[p.karakterId]; if (!T || !T.el) return;
+      if (info.has(T.el)) foglalt.add(T.el); else T.el = null;
+    });
+    A.jatekosok.forEach(function (p) {
+      var id = p.karakterId, T = animTar[id], el = p.halott && !kieso(p); if (p.pozicio == null || p.pozicio < 0 || !p.osztalyKulcs || el) { animTorol(id); return; }
+      if (!T || !T.el) {
+        var jo = null, pont = -1;
+        (p.ablakPozicio != null && cellak[p.ablakPozicio] || []).forEach(function (x) {
+          if (foglalt.has(x.el)) return;
+          var cl = ' ' + x.el.className + ' ', n = (cl.indexOf(' ' + p.osztalyKulcs + ' ') >= 0 ? 2 : 0) + ((cl.indexOf(' defender ') >= 0) === !p.tamado ? 1 : 0);
+          if (n > pont) { pont = n; jo = x; }
+        });
+        if (jo) { foglalt.add(jo.el); if (T) T.el = jo.el; else T = animTar[id] = { d: null, k: '', el: jo.el, an: [] }; }
+      }
+      if (p.halott && !(T && T.el && lathatoElem(T.el))) { animTorol(id); return; }
+      if (!T) T = animTar[id] = { d: null, k: '', el: null, an: [] };
+      if (!T.d) { T.d = document.createElement('div'); T.d.style.cssText = 'position:absolute;width:15px;height:15px'; kozbenEl.appendChild(T.d); }
+      var q = T.el ? info.get(T.el) : null, szin = p === sajat ? 's' : p.tamado ? 't' : 'v', on = p.online === true && p !== sajat, lap = lapSzerint === p.westId && p !== sajat;
+      var k = [p.osztalyKulcs, szin, p.szabaduszo ? 1 : 0, on ? 1 : 0, p.csere ? 1 : 0, lap ? 1 : 0, q ? q.dx : 0, q ? q.dy : 0].join();
+      if (T.k !== k) {
+        T.k = k;
+        T.d.innerHTML = '<svg width="15" height="15" xmlns="http://www.w3.org/2000/svg" style="position:absolute;overflow:visible;left:' + (q ? q.dx : 0) + 'px;top:' + (q ? q.dy : 0) + 'px">' + kozbenJel(p.osztalyKulcs, szin, p.szabaduszo, on, p.csere, lap) + '</svg>';
+      }
+      var bal = (q ? el0.x : 0) + 'px', fent = (q ? el0.y : 0) + 'px', tf = q ? T.el.style.transform : 'translate(' + (p.pozicio % M.w) * CELLA + 'px, ' + Math.floor(p.pozicio / M.w) * CELLA + 'px)';
+      if (T.d.style.left !== bal) T.d.style.left = bal;
+      if (T.d.style.top !== fent) T.d.style.top = fent;
+      if (T.tf !== tf) { T.tf = tf; T.d.style.transform = tf; }
+      T.an = T.an.filter(function (x) { if (x[0].playState === 'idle' || x[0].replaceState === 'removed' || x[2] !== T.el) { x[1].cancel(); return false; } return true; });
+      (T.el && futo.get(T.el) || []).forEach(function (a) {
+        if (T.an.some(function (x) { return x[0] === a; })) return;
+        var m = animMasol(T.d, a); if (m) T.an.push([a, m, T.el]);
+      });
+      T.an.forEach(animIgazit);
+    });
+    var van = {}; A.jatekosok.forEach(function (p) { van[p.karakterId] = 1; });
+    Object.keys(animTar).forEach(function (id) { if (!van[id]) animTorol(id); });
+    return true;
+  }
+  var eloreEl = null;
+  function egerElore() {
+    var A = harcAllapot && kapcs.nev_kiem_be && egerCella != null ? aktivAllapot() : null, M = A ? modell(A.terkep) : null, t = M ? terkepTarolo() : null, ki = null;
+    var nev = t ? t.querySelector('.battleground_sector_labels') : null, ret = t ? t.querySelector(':scope > .battleground_players') : null;
+    var p = nev && ret && nev.offsetWidth ? A.jatekosok.filter(function (x) { return !x.halott && x.pozicio === egerCella; })[0] : null;
+    if (p) {
+      var tr = t.getBoundingClientRect(), x0 = (egerCella % M.w) * CELLA, y0 = Math.floor(egerCella / M.w) * CELLA;
+      for (var i = 0; i < ret.children.length; i++) {
+        var e = ret.children[i], b = e.getBoundingClientRect();
+        if (b.width > 5 && Math.abs(b.left + b.width / 2 - tr.left - x0 - 7.5) < 3 && Math.abs(b.top + b.height / 2 - tr.top - y0 - 7.5) < 3) { ki = { e: e, b: b }; }
+      }
+    }
+    if (!ki) { if (eloreEl && eloreEl.parentNode) eloreEl.parentNode.removeChild(eloreEl); return; }
+    if (!eloreEl) { eloreEl = document.createElement('div'); eloreEl.className = 'ef-elore'; }
+    eloreEl.style.cssText = 'position:absolute;z-index:4;width:15px;height:15px;pointer-events:none;left:' + x0 + 'px;top:' + y0 + 'px';
+    eloreEl.textContent = '';
+    if (typeof ki.e.getContext === 'function' && ki.e.width && ki.e.height) {
+      var v = document.createElement('canvas'); v.width = ki.e.width; v.height = ki.e.height;
+      v.style.cssText = 'position:absolute;width:' + ki.b.width + 'px;height:' + ki.b.height + 'px;left:' + (ki.b.left - tr.left - x0) + 'px;top:' + (ki.b.top - tr.top - y0) + 'px';
+      v.getContext('2d').drawImage(ki.e, 0, 0); eloreEl.appendChild(v);
+    }
+    if (jelKozben && p.osztalyKulcs) {
+      var s = p === sajatJatekos(A), d = document.createElement('div');
+      d.innerHTML = '<svg width="15" height="15" xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:0;top:0;overflow:visible">' + kozbenJel(p.osztalyKulcs, s ? 's' : p.tamado ? 't' : 'v', p.szabaduszo, p.online === true && !s, p.csere, lapSzerint === p.westId && !s) + '</svg>';
+      eloreEl.appendChild(d.firstChild);
+    }
+    if (t.lastChild !== eloreEl) t.appendChild(eloreEl);
+  }
+  function kozbenRajz() {
+    var A = harcAllapot && jelKozben ? aktivAllapot() : null, M = A ? modell(A.terkep) : null, t = M ? terkepTarolo() : null, ret = t ? t.querySelector(':scope > .battleground_players') : null;
+    if (!ret) { if (kozbenEl) kozbenLe(); return; }
+    if (!kozbenEl || kozbenEl.parentNode !== t) {
+      kozbenLe();
+      kozbenEl = document.createElement('div'); kozbenEl.className = 'ef-kozben'; kozbenEl.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
+      kozbenEl.innerHTML = '<svg width="' + M.w * CELLA + '" height="' + M.h * CELLA + '" xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:0;top:0;overflow:visible"></svg>';
+      kozbenSvg = kozbenEl.firstChild; t.insertBefore(kozbenEl, ret.nextSibling);
+    }
+    if (animRajz(A, M, ret)) {
+      Object.keys(kozbenG).forEach(function (id) { kozbenSvg.removeChild(kozbenG[id].g); }); kozbenG = {}; kozbenPar = {};
+      if (kozbenMozog() && !kozbenOra) kozbenKovet(true);
+      return;
+    }
+    var tr = t.getBoundingClientRect(), elok = A.jatekosok.filter(function (p) { return !p.halott && p.pozicio != null && p.pozicio >= 0; });
+    kozbenNezMozgas(ret, tr);
+    var mozog = kozbenMozog(), kieso = function (p) { return p.halott && mozog && p.kiesettKor === A.kor; };
+    kozbenParosit(ret, tr, M, mozog ? A.jatekosok.filter(function (p) { return p.pozicio != null && p.pozicio >= 0 && (!p.halott || kieso(p)); }) : elok);
+    if (mozog && !kozbenOra) kozbenKovet(true);
+    var sajat = sajatJatekos(A), ki = [];
+    A.jatekosok.forEach(function (p) {
+      var q = kozbenPar[p.karakterId], x = null, y = null;
+      if (q && q.el.parentNode === ret) {
+        var b = q.el.getBoundingClientRect();
+        if (b.width && (!p.halott || (kieso(p) && lathatoElem(q.el)))) { x = b.left - tr.left - q.dx; y = b.top - tr.top - q.dy; kozbenHely[p.karakterId] = { x: x, y: y }; }
+      } else if (!p.halott && p.pozicio >= 0) { x = (p.pozicio % M.w) * CELLA; y = Math.floor(p.pozicio / M.w) * CELLA; }
+      if (x != null && !mozog) kozbenHely[p.karakterId] = { x: x, y: y };
+      ki.push([p, x, y]);
+    });
+    ki.forEach(function (r) {
+      var p = r[0], g = kozbenG[p.karakterId];
+      if (r[1] == null || !p.osztalyKulcs) { if (g) { kozbenSvg.removeChild(g.g); delete kozbenG[p.karakterId]; } return; }
+      var kulcs = [p.osztalyKulcs, p === sajat ? 's' : p.tamado ? 't' : 'v', p.szabaduszo ? 1 : 0, p.online === true && p !== sajat ? 1 : 0, p.csere ? 1 : 0, lapSzerint === p.westId && p !== sajat ? 1 : 0].join();
+      if (!g) { g = kozbenG[p.karakterId] = { g: document.createElementNS('http://www.w3.org/2000/svg', 'g') }; kozbenSvg.appendChild(g.g); }
+      if (g.k !== kulcs) { g.k = kulcs; g.g.innerHTML = kozbenJel(p.osztalyKulcs, p === sajat ? 's' : p.tamado ? 't' : 'v', p.szabaduszo, p.online === true && p !== sajat, p.csere, lapSzerint === p.westId && p !== sajat); }
+      var h = 'translate(' + (Math.round(r[1] * 10) / 10) + ' ' + (Math.round(r[2] * 10) / 10) + ')'; if (g.h !== h) { g.h = h; g.g.setAttribute('transform', h); }
+    });
+  }
+  function kozbenJel(k, szin, kerek, online, csere, lap) {
+    var kr = csere ? '#35d32a' : lap ? '#fff' : '#000', v = csere || lap ? 1.6 : 1;
+    return '<path d="' + (kerek ? 'M1 10.4V6.5A6.5 6 0 0 1 14 6.5V10.4Z' : 'M1 10.4V1.2Q1 .5 1.7.5H13.3Q14 .5 14 1.2V10.4Z') + '" fill="' + JEL_SZIN[szin] + '" stroke="' + kr + '" stroke-width="' + v + '"/>' +
+      '<g transform="translate(2.75 1.2) scale(.95 .98)">' + osztJel(k, szin) + '</g>' + (online ? '<circle cx="2.2" cy="2.2" r="2" fill="#0f0" stroke="#000" stroke-width=".8"/>' : '');
+  }
+  function kozbenKovet(marad) {
+    if (!marad) kozbenKor = Date.now();
+    if (kozbenOra || !jelKozben) return;
+    var lep = csVedett(function () {
+      kozbenOra = 0;
+      try { kozbenRajz(); } catch (e) { hiba('harci jel', e); return; }
+      if (!kozbenOra && kozbenEl && kozbenMozog()) kozbenOra = W.requestAnimationFrame(lep);
+    }, "fegyverbe:képkocka");
+    kozbenOra = W.requestAnimationFrame(lep);
+  }
+  var kiemOszt = null, kiemRogz = null;
+  var keres = '';
+  var KOVET_ERVENY = 3 * 3600e3;
+  var kovetett = (function () { var o = olvas('kovetett', null); return o && o.l && Date.now() - (o.ido || 0) < KOVET_ERVENY ? o.l : {}; })();
+  function kovetValt(w) { if (kovetett[w]) delete kovetett[w]; else kovetett[w] = 1; ir('kovetett', { ido: Date.now(), l: kovetett }); }
+  function egyszeru(t) { t = String(t == null ? '' : t).toLowerCase(); try { t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { } return t.trim(); }
+  function talalat(p) { var k = egyszeru(keres); return !!k && egyszeru(p.nev).indexOf(k) >= 0; }
+  function kiemSvg(A) {
+    var M = A && modell(A.terkep); if (!M) return '';
+    var oszt = kiemOszt || kiemRogz, ker = panelNyitva() && panelFul === 'stat' && egyszeru(keres).length > 1, cs = CELLA, s = [], lyuk = '', ow = M.w * cs, oh = M.h * cs;
+    A.jatekosok.forEach(function (p) {
+      if (p.halott || p.pozicio == null || p.pozicio < 0) return;
+      var x = (p.pozicio % M.w) * cs, y = Math.floor(p.pozicio / M.w) * cs, kov = kapcs.kovet_be && !!kovetett[p.westId];
+      var sarga = (oszt && oszt === (p.tamado ? 't:' : 'v:') + p.osztalyKulcs) || (ker && talalat(p));
+      if (!sarga && !kov) return;
+      lyuk += 'M' + x + ' ' + y + 'h' + cs + 'v' + cs + 'h-' + cs + 'z';
+      var gy = function (r, szin) { return '<circle cx="' + (x + 7.5) + '" cy="' + (y + 7.5) + '" r="' + r + '" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="4"/><circle cx="' + (x + 7.5) + '" cy="' + (y + 7.5) + '" r="' + r + '" fill="none" stroke="' + szin + '" stroke-width="2.2"/>'; };
+      if (kov) s.push(gy(sarga ? 12.5 : 10, '#5cf0ff'));
+      if (sarga) s.push(gy(10, '#ffe04a'));
+    });
+    if (!s.length) return '';
+    return '<svg width="' + ow + '" height="' + oh + '" xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:0;top:0;overflow:visible">' +
+      (oszt ? '<path fill-rule="evenodd" fill="#1a0f06" fill-opacity=".45" d="M0 0H' + ow + 'V' + oh + 'H0Z' + lyuk + '"/>' : '') + s.join('') + '</svg>';
+  }
+  function kiemRajz() { if (reteg && alReteg.kiem) beallit('kiem', harcAllapot ? kiemSvg(aktivAllapot()) : ''); }
+  var lapFigyelt = null;
+  function lapJatekos(el) {
+    var A = harcAllapot ? aktivAllapot() : null, n = el ? (el.textContent || '').trim() : ''; if (!A || !n) return null;
+    for (var i = 0; i < A.jatekosok.length; i++) if (String(A.jatekosok[i].nev || '').trim() === n && A.jatekosok[i].westId != null) return A.jatekosok[i];
+    return null;
+  }
+  function lapNev() {
+    var lap = document.getElementById('fort_battle_' + aktivFort + '_infoarea'); if (!lap) { var ld = document.querySelector('.ef-lapkor'); if (ld) ld.remove(); return; }
+    if (lapFigyelt !== lap) {
+      lapFigyelt = lap;
+      lap.addEventListener('click', csVedett(function (e) {
+        var el = e.target.closest ? e.target.closest('.recruitlist_name') : null;
+        if (!el || el.querySelector('[onclick]')) return;
+        var p = kapcs.lap_nev_be ? lapJatekos(el) : null; if (p) profilNyit(p.westId);
+      }, "fegyverbe:click"));
+    }
+    var l = lap.querySelectorAll('.recruitlist_name'), jat = null;
+    for (var i = 0; i < l.length; i++) {
+      var lj = lapJatekos(l[i]), van = !!lj && kapcs.lap_nev_be; jat = jat || lj;
+      if (van !== l[i].classList.contains('ef-profil')) { cssBe(); l[i].classList.toggle('ef-profil', van); if (van) l[i].title = 'profil megnyitása'; else if (l[i].title === 'profil megnyitása') l[i].removeAttribute('title'); }
+    }
+    lapKor(lap, jat);
+    var ls = jat ? jat.westId : null; if (ls !== lapSzerint) { lapSzerint = ls; kozbenRajz(); }
+  }
+  var vegsoTar = { vege: null, o: null };
+  function lapKorHtml(p) {
+    var A = aktivAllapot(), k = A && A.korok.length ? A.korok[A.korok.length - 1] : null; if (!k) return '';
+    var lo = k.lovesek.filter(function (l) { return l.lovo === p.karakterId; })[0], ra = k.lovesek.filter(function (l) { return l.cel === p.karakterId; });
+    var ki = ra.filter(function (l) { return !(l.sebzes > 0 || l.ko); }).length, kap = ra.reduce(function (a, l) { return a + (l.sebzes || 0); }, 0);
+    if (A.vege && vegsoTar.vege !== A.vege) vegsoTar = { vege: A.vege, o: magok[aktivFort].mag.vegsoOsszesites() };
+    var v = A.vege && vegsoTar.o ? vegsoTar.o[String(p.westId)] : null;
+    var x = v ? [v.okozott, v.talalat, v.talalat + v.melle, v.kapott, v.kiteres, v.kapottTalalat + v.kiteres] : [p.okozott, p.talalat, p.talalat + p.melle, p.kapott, p.kiteres, p.kapottLoves];
+    var hiany = !v && (korElso[aktivFort] > ELSO_KOR || (korHiany[aktivFort] || []).length), sor = function (n, a, b) { return '<tr><td>' + n + '</td><td>' + a + '</td><td>' + b + '</td></tr>'; };
+    return '<table><tr><th></th><th>' + k.szam + '. kör</th><th' + (hiany ? ' title="a kimaradt körök nélkül"' : '') + '>Összes</th></tr>' +
+      sor('Okozott', lo ? fmt(lo.sebzes) : 0, fmt(x[0])) + sor('Talált', !lo ? 'nem lőtt' : lo.ko ? 'igen, KO' : lo.sebzes > 0 ? 'igen' : 'nem', x[1] + ' / ' + x[2]) +
+      sor('Kapott', fmt(kap), fmt(x[3])) + sor('Kitért', ki + ' / ' + ra.length, x[4] + ' / ' + x[5]) + '</table>';
+  }
+  function lapKor(lap, p) {
+    var ab = lap.closest('.tw2gui_window') || lap, d = ab.querySelector('.ef-lapkor'), html = lapKorBe && p ? lapKorHtml(p) : '';
+    if (!html) { if (d) d.parentNode.removeChild(d); return; }
+    if (!d) { cssBe(); d = document.createElement('div'); d.className = 'ef-lapkor'; ab.appendChild(d); }
+    if (d.__html !== html) { d.innerHTML = html; d.__html = html; }
+    var tw = document.createTreeWalker(lap, 4, null), n, also = 0, rg = document.createRange(), op = d.offsetParent || document.body;
+    while ((n = tw.nextNode())) {
+      if (!/\S/.test(n.nodeValue || '') || d.contains(n)) continue;
+      rg.selectNodeContents(n); var q = rg.getBoundingClientRect(); if (q.height && q.width) also = Math.max(also, q.bottom);
+    }
+    var lr = lap.getBoundingClientRect(), or = op.getBoundingClientRect(), fent = also + 5;
+    var tk = terkepTarolo(), also2 = tk ? tk.getBoundingClientRect().bottom + 8 : 0; if (also2 > also) fent = Math.max(also, Math.min(fent, also2 - d.offsetHeight));
+    d.style.top = Math.round(fent - or.top + (op.scrollTop || 0)) + 'px'; d.style.left = Math.round(lr.left - or.left + 8) + 'px'; d.style.width = Math.round(lr.width - 16) + 'px';
+  }
+  function profilNyit(w) { try { if (W.PlayerProfileWindow && typeof W.PlayerProfileWindow.open === 'function') W.PlayerProfileWindow.open(Number(w)); } catch (er) { hiba('profil', er); } }
   var savKor = {};
   function savIr(fortId, html, alosztaly) {
     var FB = W.FortBattle, d = FB && FB.flashData ? FB.flashData['info' + fortId] : null;
@@ -12295,10 +12804,11 @@ var ErodharcMag = (function () {
     try { FB.showMessage(fortId, html, 'efp ' + (alosztaly || '')); } catch (e) { hiba('üzenetsáv', e); }
   }
   function savNev(p) { return '<b>' + esc(p ? p.nev : '?') + '</b>'; }
+  function savSzam(t) { return savNezet === 'tomor' ? '<b>' + t + '</b>' : String(t); }
   function savOsszegzes(cim, x, valt) {
-    var lov = x.talalat + x.melle, kl = x.kapottLoves;
-    return '▸ ' + cim + ': eltaláltál ' + x.talalat + ' / ' + lov + ' (' + Math.round(x.talalat / Math.max(1, lov) * 100) + '%) · ' + fmt(x.okozott) + ' sebzés' + (valt ? ' (+' + fmt(valt.okozott) + ')' : '') +
-      ' · ' + x.ko + ' KO · eltaláltak ' + (kl - x.kiteres) + ' / ' + kl + ' · kitértél: ' + x.kiteres + ' · ' + fmt(x.kapott) + ' sebzést kaptál' + (valt ? ' (+' + fmt(valt.kapott) + ')' : '');
+    var lov = x.talalat + x.melle, kl = x.kapottLoves, b = savSzam;
+    return '▸ ' + cim + ': eltaláltál ' + b(x.talalat + ' / ' + lov) + ' (' + b(Math.round(x.talalat / Math.max(1, lov) * 100) + '%') + ') · ' + b(fmt(x.okozott)) + ' sebzés' + (valt ? ' (+' + fmt(valt.okozott) + ')' : '') +
+      ' · ' + b(x.ko) + ' KO · eltaláltak ' + b((kl - x.kiteres) + ' / ' + kl) + ' · kitértél: ' + b(x.kiteres) + ' · ' + b(fmt(x.kapott)) + ' sebzést kaptál' + (valt ? ' (+' + fmt(valt.kapott) + ')' : '');
   }
   function korLista(l) {
     var r = [], i = 0;
@@ -12315,6 +12825,7 @@ var ErodharcMag = (function () {
   function savKorVege(fortId, A, kor) {
     var sajat = sajatJatekos(A); if (!sajat || !kor || savKor[fortId] === kor.szam) return;
     savKor[fortId] = kor.szam;
+    if (savNezet === 'nativ') { hianySor[fortId] = null; visszaSor[fortId] = null; return; }
     var K = A.karakterSzerint, en = sajat.karakterId, sz = A.kor, sorok = [];
     var enyem = kor.lovesek.filter(function (l) { return l.lovo === en; })[0];
     if (!enyem) sorok.push(['▸ ' + sz + '. kör: nem lőttél', 'efp_semm']);
@@ -12325,11 +12836,11 @@ var ErodharcMag = (function () {
     var tal = ram.filter(function (l) { return l.sebzes > 0 || l.ko; }).sort(function (a, b) { return b.sebzes - a.sebzes; }), mel = ram.filter(function (l) { return !(l.sebzes > 0 || l.ko); });
     var melSz = mel.map(function (l) { return savNev(K[l.lovo]); }).join(', ');
     if (!ram.length) sorok.push(['▸ senki nem lőtt rád', 'efp_jo2']);
-    else if (!tal.length) sorok.push(['▸ mindenki mellélőtt: ' + melSz, 'efp_jo2']);
+    else if (!tal.length) sorok.push(['▸ mindenki mellélőtt (' + mel.length + '): ' + melSz, 'efp_jo2']);
     else {
       var ossz = tal.reduce(function (a, l) { return a + l.sebzes; }, 0);
-      sorok.push(['▸ ' + (tal.length > 1 ? 'eltaláltak: ' : 'eltalált: ') + tal.map(function (l) { return savNev(K[l.lovo]) + ' ' + fmt(l.sebzes) + (l.ko ? ' (KO)' : ''); }).join(' · ') +
-        (tal.length > 1 ? ' (összesen ' + fmt(ossz) + ')' : '') + (mel.length ? ' · mellélőttek: ' + melSz : ''), 'efp_rossz']);
+      sorok.push(['▸ ' + (tal.length > 1 ? 'eltaláltak (' : 'eltalált (') + tal.length + '): ' + tal.map(function (l) { return savNev(K[l.lovo]) + ' ' + fmt(l.sebzes) + (l.ko ? ' (KO)' : ''); }).join(' · ') +
+        (tal.length > 1 ? ' (összesen ' + fmt(ossz) + ')' : '') + (mel.length ? ' · mellélőttek (' + mel.length + '): ' + melSz : ''), 'efp_rossz']);
     }
     var m = arnyek[fortId];
     if (!sajat.halott && m && m.kesz && sajat.pozicio != null && sajat.pozicio >= 0) {
@@ -12340,7 +12851,11 @@ var ErodharcMag = (function () {
       if (n > 0) sorok.push(['▸ következő kör: ' + hol + (vl.length ? 'várhatóan ' + vl.length + ' ellenfél lő rád (' + vNev + ')' : 'várhatóan senki nem lő rád') + ' · ' + n + ' lát', vl.length ? 'efp_fig' : 'efp_jo2']);
     }
     var kapottMost = ram.reduce(function (a, l) { return a + (l.sebzes || 0); }, 0);
-    if (sz) sorok.push([savOsszegzes('eddig (' + korCim(fortId, sz) + ')', sajat, { okozott: enyem ? enyem.sebzes || 0 : 0, kapott: kapottMost }), korElso[fortId] > ELSO_KOR ? 'efp_fig' : 'efp_ossz']);
+    if (savNezet === 'tomor') {
+      var elso = '▸ ' + sz + '. kör: ' + (!enyem ? 'nem lőttél' : enyem.ko || enyem.sebzes > 0 ? 'eltaláltad ' + savNev(K[enyem.cel]) + ' játékost, sebzés: ' + savSzam(fmt(enyem.sebzes)) + (enyem.ko ? ', <b>KO!</b>' : '') : 'mellélőttél (' + savNev(K[enyem.cel]) + ')');
+      sorok = [[elso + (ram.length ? ' · eltaláltak: ' + savSzam(tal.length + ' / ' + ram.length) + ' · kitértél: ' + savSzam(mel.length) + ' · ' + savSzam(fmt(kapottMost)) + ' sebzést kaptál' : ' · senki nem lőtt rád'), enyem && (enyem.ko || enyem.sebzes > 0) ? 'efp_jo' : 'efp_semm']];
+    }
+    if (sz) sorok.push([savOsszegzes('eddig (' + korCim(fortId, sz) + ')', sajat, savNezet === 'tomor' ? null : { okozott: enyem ? enyem.sebzes || 0 : 0, kapott: kapottMost }), korElso[fortId] > ELSO_KOR ? 'efp_fig' : 'efp_ossz']);
     var hs = hianySor[fortId];
     if (hs) { hianySor[fortId] = null; sorok.unshift(['▸ ' + korLista(hs) + ' kör kimaradt (az ablak zárva volt vagy az oldal újratöltődött) · a harc végi összegzésben benne lesz', 'efp_fig']); }
     var vs = visszaSor[fortId];
@@ -12351,6 +12866,7 @@ var ErodharcMag = (function () {
     var sajat = sajatJatekos(A), v = magok[fortId] ? magok[fortId].mag.vegsoOsszesites() : null;
     if (!sajat || savKor[fortId] === 'vege') return;
     savKor[fortId] = 'vege';
+    if (savNezet === 'nativ') return;
     var x = v && sajat.westId != null ? v[String(sajat.westId)] : null;
     var adat = x ? { talalat: x.talalat, melle: x.melle, okozott: x.okozott, ko: x.ko, kapottLoves: x.kapottTalalat + x.kiteres, kiteres: x.kiteres, kapott: x.kapott } : sajat;
     setTimeout(function () { savIr(fortId, savOsszegzes('harc vége (' + (A.vege && A.vege.korok || A.kor || 0) + ' kör)', adat), 'efp_ossz'); }, 60);
@@ -12393,10 +12909,6 @@ var ErodharcMag = (function () {
     '.efp .g4{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:1px 8px;margin-top:2px}.efp .g4 b{text-align:right}',
     '.efp .efp-ep.k{width:72px}.efp .efp-ep.k .efp-ept{font-size:8.5px}',
     '.efp .efp-ep.eh .efp-epb{background:linear-gradient(#9a63b8,#5e2f7a)}.efp .efp-ep.mo{opacity:.9}.efp tr.nl .efp-ep{opacity:.55}',
-    '.efp .efp-vb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:4px 0}',
-    '.efp .efp-vb>div{border:1px solid #b8975c;border-radius:4px;padding:3px 6px;background:rgba(255,248,226,.55)}',
-    '.efp .efp-vb .k{font-size:9.5px;color:#6a4a20}.efp .efp-vb .v{font:bold 13px Arial;color:#2a1608}',
-    '.efp .efp-vsav{height:8px;border-radius:2px;overflow:hidden;display:flex;margin:2px 0}',
     '.efp .efp-ing{display:inline-block;width:13px;height:13px;line-height:12px;text-align:center;border-radius:50%;background:#e08a00;color:#fff;font:bold 9px Arial;margin-left:3px;vertical-align:middle;cursor:help}',
     '.efp .efp-src{font-size:9.5px;color:#6a4a20}',
     '.efp .efp-nagy{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:4px 0}',
@@ -12405,18 +12917,29 @@ var ErodharcMag = (function () {
     '.efp .efp-nsav{position:relative;height:15px;background:#3b0b08;border:1px solid #1a0503;border-radius:3px;overflow:hidden;margin-top:2px}',
     '.efp .efp-nsav b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#e2412f,#a3150d)}.efp .efp-nsav.eh b{background:linear-gradient(#9a63b8,#5e2f7a)}',
     '.efp .efp-nsav span{position:absolute;left:0;right:0;top:0;text-align:center;color:#fff;font:bold 10px/15px Arial;text-shadow:0 1px 1px #000}',
-    '.efp .efp-ures{text-align:center;padding:14px;border:1px solid #b8975c;border-radius:4px;background:rgba(255,248,226,.55);margin-top:6px}',
-    '.efp td.efp-sz{padding:1px 2px;font-size:10px}.efp td.efp-kozel{text-decoration:underline dotted}.efp a.efp-nevk{display:inline-block;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}',
+    '.efp a.efp-nevk{display:inline-block;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}',
     '.efp td.efp-varos a.efp-varosl{font-size:10px;font-weight:normal;color:#5a4326}',
     '.efp td.efp-varos{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#5a4326;font-size:10px}',
-    '.efp .efp-ruha{font-style:italic;color:#7a6440}',
+    'html.ef-nevkiem .battleground_sector_labels span{' + NEV_KIEM + '}',
+    '.ef-beall{position:absolute;z-index:200;width:215px;box-sizing:border-box;background:#ecdcb4;border:2px solid #2a170a;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,.65);padding:7px 9px;font:12px/16px Arial;color:#2a170a;text-align:left;cursor:default;user-select:none}',
+    '.ef-beall b{display:block;border-bottom:1px solid #b99a62;margin:8px 0 3px;font:bold 13px/18px Georgia,serif}.ef-beall b:first-child{margin-top:0}',
+    '.ef-beall .so{padding:3px 2px;height:16px;line-height:16px;white-space:nowrap;cursor:pointer;border-radius:3px}.ef-beall .so:hover{background:rgba(255,220,120,.6)}',
+    '.ef-beall i{display:inline-block;box-sizing:border-box;width:14px;height:14px;border:1px solid #4a2c14;background:#fff9e8;margin-right:7px;vertical-align:middle;overflow:hidden;font:bold 12px/12px Arial;text-align:center;color:#2f7a1f}',
+    '.ef-beall i.o{border-radius:50%}.ef-beall i.o.be{background:#2f7a1f;box-shadow:inset 0 0 0 3px #fff9e8}',
+    '.ef-lapkor{position:absolute;z-index:19;box-sizing:border-box;font:11px/14px Arial,sans-serif;color:#1c0f05;text-align:left}.ef-lapkor table{width:100%;border-collapse:collapse;border-top:1px solid #a98a55}',
+    '.ef-lapkor th{font:bold 11px/15px Georgia,serif;text-align:right;padding:2px 0 1px;background:none;color:#1c0f05}.ef-lapkor td{padding:0;white-space:nowrap}.ef-lapkor td+td{text-align:right;font-weight:bold}.ef-lapkor td:last-child{color:#6a4a20}',
+    '.recruitlist_name.ef-profil{cursor:pointer;text-decoration:underline}',
+    '.efp .efp-osz .o{cursor:pointer;border-radius:3px;padding:1px;margin:0 2px}.efp .efp-osz .o:hover,.efp .efp-osz .o.kie{background:#ffe27a;box-shadow:0 0 0 1px #a8780a}.efp .efp-osz .o.nk{cursor:default;background:none;box-shadow:none}',
+    '.efp .efp-keres{width:104px;height:18px;box-sizing:border-box;border:1px solid #6b4c22;border-radius:3px;background:#fff9e8;color:#2a170a;font:11px Arial;padding:0 5px;margin:0 4px 0 2px}',
+    '.efp td.efp-csil{width:12px;padding:0 1px 0 3px;text-align:center;cursor:pointer;font-size:13px;line-height:13px;color:#b59a68}.efp td.efp-csil.be{color:#0a8ea0}.efp td.efp-csil:hover{color:#b3201a}',
+    '.efp .efp-tbl tr.efp-tal td{background:#ffeb9c}',
     '.fb_message.fb_message_efp{font-style:normal;border-left:3px solid #c0151b;padding-left:6px;margin:1px 0 3px;color:#7a0f0a;user-select:text}',
     '.fb_message.fb_message_efp.efp_jo{color:#0f4d0b;border-left-color:#2f8f25}.fb_message.fb_message_efp.efp_jo2{color:#24541f;border-left-color:#7aa56f}',
     '.fb_message.fb_message_efp.efp_semm{color:#3d3020;border-left-color:#a8936c}.fb_message.fb_message_efp.efp_rossz{color:#7a0f0a;border-left-color:#c0151b}',
     '.fb_message.fb_message_efp.efp_fig{color:#6e3300;border-left-color:#e08a00}',
     '.fb_message.fb_message_efp.efp_ossz{color:#2a1608;border-left-color:#4b2f14;background:rgba(179,32,26,.07)}',
     '.efp .efp-forr{display:inline-block;font:bold 9px/12px Arial;padding:0 4px;border-radius:3px}.efp .efp-forr.h{background:#e6d3a3;color:#3a2814;border:1px solid #b8975c}.efp .efp-forr.r{color:#7a6440;border:1px dashed #a88d5c;font-style:italic}',
-    '.efp .efp-tobor{display:flex;justify-content:space-between;align-items:center;margin:0 0 4px;white-space:nowrap}',
+    '.efp .efp-tobor{display:flex;flex-wrap:wrap;row-gap:3px;justify-content:space-between;align-items:center;margin:0 0 4px;white-space:nowrap}',
     '.efp tr.kij td{background:rgba(255,226,140,.55)!important}',
     '.efp .efp-jel{display:inline-block;width:10px;height:10px;border:1px solid #6b4c22;background:#fbf1d6;border-radius:2px;vertical-align:middle;cursor:pointer}.efp .efp-jel.be{background:#3e2511;box-shadow:inset 0 0 0 2px #fbf1d6}',
     '.efp .efp-rgomb{display:inline-block;border:1px solid transparent;border-radius:3px;cursor:pointer;min-width:18px;text-align:center}.efp .efp-rgomb:hover{border-color:#b3201a}',
@@ -12431,8 +12954,8 @@ var ErodharcMag = (function () {
     '.efp .v{color:#1f55b5;font-weight:bold}.efp .t{color:#b3201a;font-weight:bold}.efp .lab{color:#8a6a3a;font-size:10px}',
     '.efp .efp-tovabb{display:inline-block;margin-top:3px;color:#7a5c2e;font-size:11px;cursor:pointer;text-decoration:underline dotted}.efp .efp-tovabb:hover{color:#3a2410}',
     '.efp .jel{display:inline-block;min-width:14px;padding:0 3px;border-radius:7px;background:#c0151b;color:#fff;font:bold 10px Arial;text-align:center}.efp .jel.s{background:#e08a00}',
-    '.efp .bar{height:12px;background:#2a1a0c;border:1px solid #120a04;border-radius:2px;position:relative;overflow:hidden;margin:2px 0}.efp .bar div{height:100%}',
-    '.efp .bar b{position:absolute;left:0;right:0;top:0;text-align:center;color:#fff;font:bold 9.5px Arial;line-height:12px;text-shadow:0 0 2px #000}',
+    '.efp .efp-elet{width:auto;float:none;height:12px;background:#2a1a0c;border:1px solid #120a04;border-radius:2px;position:relative;overflow:hidden;margin:2px 0}.efp .efp-elet div{height:100%}',
+    '.efp .efp-elet b{position:absolute;left:0;right:0;top:0;text-align:center;color:#fff;font:bold 9.5px Arial;line-height:12px;text-shadow:0 0 2px #000}',
     '.efp .potty{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:2px;border:1px solid #6b1a10;background:#f3e2b8}.efp .potty.t{background:#c0151b}',
     '.efp .kiem{background:rgba(255,240,176,.75)}',
     '.efp table{width:100%;border-collapse:collapse}',
@@ -12444,9 +12967,6 @@ var ErodharcMag = (function () {
     '.efp .mini{display:inline-block;width:30px;height:5px;background:#3b0b08;border-radius:1px;vertical-align:middle;margin-right:3px;overflow:hidden}.efp .mini div{height:100%;background:#d6301f}',
     '.efp .chip{display:inline-block;border:1px solid #6b4c22;border-radius:3px;padding:1px 6px;background:linear-gradient(#fbf1d6,#e3cb98);font:bold 10px Arial;color:#4b2f14;margin-right:2px;cursor:pointer}',
     '.efp .chip.a{background:linear-gradient(#6a4522,#3e2511);color:#f6e0a8}',
-    '.efp .chip.meg{background:#a3301e;color:#fff;border-color:#5a1608}',
-    '.efp .efp-r1{width:14px;padding:0 1px;text-align:center;cursor:pointer;color:#6a4a20;font-size:12px}.efp .efp-r1:hover{color:#b3201a}.efp .efp-r1.v{color:#a08a60;cursor:default}.efp .efp-r1.ok{color:#3b6d11;font-weight:bold}',
-    '.efp tr.efp-friss td{background:rgba(170,215,130,.55)!important}',
     '.efp .ket{display:flex;gap:5px}.efp .ket>div{flex:1}',
     '.efp .efp-fej{display:flex;justify-content:space-between;align-items:center;margin:5px 0 3px;white-space:nowrap}',
     '.efp .efp-rc{margin-right:8px;font-weight:bold;white-space:nowrap}',
@@ -12473,7 +12993,7 @@ var ErodharcMag = (function () {
   var statHalott = olvas('stat_halott', false), jelolesBe = olvas('jeloles_be', true);
   var mostTovabb = {};
   var panelFul = 'most', statSzuro = 'mind', statRend = 'okozott', statLe = true, statKor = 'ossz', utolsoPanel = null;
-  var PANEL_SZEL = { most: 300, felk: 698, varh: 698, stat: 698 }, MAGAS_MIN = 250, MAGAS_ALAP = 450, MAGAS_MAX = 790;
+  var PANEL_SZEL = { most: 300, felk: 698, stat: 698 }, MAGAS_MIN = 250, MAGAS_ALAP = 450, MAGAS_MAX = 790;
   var panelMagas = olvas('panel_magas', MAGAS_ALAP);
   function magasKorlat(h) { var vh = W.innerHeight || 800; return Math.round(Math.min(Math.max(MAGAS_MIN, h), Math.max(MAGAS_MIN, Math.min(MAGAS_MAX, vh * 0.85)))); }
   function cssBe() {
@@ -12508,12 +13028,12 @@ var ErodharcMag = (function () {
   function panelZar() {
     rangDobozZar();
     var pn = panel; if (!pn) return;
-    mostTovabb = {};
+    mostTovabb = {}; keres = ''; kiemOszt = kiemRogz = null;
     panelHelyMent(pn);
     panel = null;
     try { if (pn.tipus === 'wman' && pn.win && pn.win.destroy) pn.win.destroy(); } catch (e) { hiba('panel zárás', e); }
     if (pn.tipus === 'sajat' && pn.win && pn.win.parentNode) pn.win.parentNode.removeChild(pn.win);
-    panel = null; utolsoPanel = null; gombAllapot();
+    panel = null; utolsoPanel = null; kiemRajz(); gombAllapot();
   }
   function panelNyit() {
     cssBe();
@@ -12521,8 +13041,15 @@ var ErodharcMag = (function () {
     gy.addEventListener('click', csVedett(panelKattint, "fegyverbe:click"));
     gy.addEventListener('pointerdown', csVedett(function (e) { if (e.target && e.target.classList && e.target.classList.contains('efp-grip')) fogoKezd(e); }, "fegyverbe:pointerdown"));
     gy.addEventListener('mousedown', csVedett(function (e) { if (e.target && e.target.classList && e.target.classList.contains('efp-grip')) e.stopPropagation(); }, "fegyverbe:mousedown"));
-    gy.addEventListener('mouseover', csVedett(function (e) { var tr = jelolesBe && e.target.closest ? e.target.closest('[data-cella]') : null; felkJelol(tr ? Number(tr.getAttribute('data-cella')) : null); }, "fegyverbe:mouseover"));
-    gy.addEventListener('mouseleave', csVedett(function () { felkJelol(null); }, "fegyverbe:mouseleave"));
+    gy.addEventListener('mouseover', csVedett(function (e) { var tr = jelolesBe && e.target.closest ? e.target.closest('[data-cella]') : null; felkJelol(tr ? Number(tr.getAttribute('data-cella')) : null);
+      var o = e.target.closest ? e.target.closest('[data-oszt]') : null, ok_ = o ? o.getAttribute('data-oszt') : null; if (ok_ !== kiemOszt) { kiemOszt = ok_; kiemRajz(); } }, "fegyverbe:mouseover"));
+    gy.addEventListener('input', csVedett(function (e) { if (e.target && e.target.classList && e.target.classList.contains('efp-keres') && !e.isComposing) { keres = e.target.value; panelFrissit(true); kiemRajz(); } }, "fegyverbe:input"));
+    gy.addEventListener('compositionend', csVedett(function (e) { if (e.target && e.target.classList && e.target.classList.contains('efp-keres')) { keres = e.target.value; panelFrissit(true); kiemRajz(); } }, "fegyverbe:compositionend"));
+    ['keydown', 'keyup', 'keypress'].forEach(function (ev) { gy.addEventListener(ev, csVedett(function (e) {
+      if (!e.target || !e.target.classList || !e.target.classList.contains('efp-keres')) return;
+      e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape' && keres) { keres = ''; panelFrissit(true); kiemRajz(); }
+    }, "fegyverbe:ev")); });
+    gy.addEventListener('mouseleave', csVedett(function () { felkJelol(null); if (kiemOszt) { kiemOszt = null; kiemRajz(); } }, "fegyverbe:mouseleave"));
     try {
       if (W.wman && typeof W.wman.open === 'function') {
         var win = W.wman.open('ef_most_panel', 'Most', 'noreload');
@@ -12531,7 +13058,7 @@ var ErodharcMag = (function () {
         if (cp) {
           cp.innerHTML = ''; cp.appendChild(gy);
           panel = { tipus: 'wman', win: win, gyoker: gy };
-          try { if (typeof win.addEventListener === 'function') win.addEventListener('WINDOW_DESTROY', csVedett(function () { if (panel) panelHelyMent(panel); panel = null; utolsoPanel = null; gombAllapot(); }, "fegyverbe:WINDOW_DESTROY"), {}); } catch (e) { }
+          try { if (typeof win.addEventListener === 'function') win.addEventListener('WINDOW_DESTROY', csVedett(function () { if (panel) panelHelyMent(panel); panel = null; utolsoPanel = null; keres = ''; kiemOszt = kiemRogz = null; kiemRajz(); gombAllapot(); }, "fegyverbe:WINDOW_DESTROY"), {}); } catch (e) { }
           panelHelyVissza();
           panelGomb();
           panelMeret(); panelFrissit(true); return;
@@ -12611,12 +13138,12 @@ var ErodharcMag = (function () {
       return;
     }
     var v = el.getAttribute('data-efp').split(':');
-    if (v[0] === 'profil') { try { if (W.PlayerProfileWindow && typeof W.PlayerProfileWindow.open === 'function') W.PlayerProfileWindow.open(Number(v[1])); } catch (er) { hiba('profil', er); } return; }
+    if (v[0] === 'profil') { profilNyit(v[1]); return; }
+    if (v[0] === 'oszt') { var ok_ = v[1] + ':' + v[2]; kiemRogz = kiemRogz === ok_ ? null : ok_; kiemOszt = null; kiemRajz(); panelFrissit(true); return; }
+    if (v[0] === 'kovet') { kovetValt(v[1]); kiemRajz(); panelFrissit(true); return; }
     if (v[0] === 'varos') { try { if (W.TownWindow && typeof W.TownWindow.open === 'function') W.TownWindow.open(Number(v[1]), Number(v[2])); } catch (er) { hiba('város', er); } return; }
-    if (v[0] === 'frissites') { felkFrissitKer(felkTarolo ? felkFortId(felkTarolo) : null); return; }
+    if (v[0] === 'frissites') { felkFrissitKer(felkTarolo ? felkFortId(felkTarolo) : null); panelFrissit(true); return; }
     var F = felkTarolo ? felkLista(felkTarolo) : null;
-    if (v[0] === 'ruha') { ruhaGomb(F); }
-    if (v[0] === 'ruha1') { ruhaEgy(Number(v[1])); }
     if (v[0] === 'fszuro') felkSzuro = v[1];
     if (v[0] === 'jel') { if (kijelolt[v[1]]) delete kijelolt[v[1]]; else kijelolt[v[1]] = true; csopMegerosit = false; }
     if (v[0] === 'jelmind') {
@@ -12641,8 +13168,7 @@ var ErodharcMag = (function () {
     if (v[0] === 'shalott') { statHalott = !statHalott; ir('stat_halott', statHalott); }
     if (v[0] === 'eh') { ehGomb(); }
     if (v[0] === 'tovabb') { mostTovabb[v[1]] = !mostTovabb[v[1]]; }
-    if (v[0] === 'vszuro') { varhSzuro = v[1]; }
-    if (v[0] === 'ful' && panelFul !== v[1]) { panelFul = v[1]; panelMeret(); }
+    if (v[0] === 'ful' && panelFul !== v[1]) { panelFul = v[1]; kiemOszt = kiemRogz = null; panelMeret(); kiemRajz(); }
     else if (v[0] === 'szuro') statSzuro = v[1];
     else if (v[0] === 'kor') statKor = v[1];
     else if (v[0] === 'rend') { if (statRend === v[1]) statLe = !statLe; else { statRend = v[1]; statLe = v[1] !== 'nev'; } }
@@ -12692,7 +13218,7 @@ var ErodharcMag = (function () {
       h.push('<div class="efp-b"><h4>Társaidat lövik <small>előző kör</small></h4>' + lista(korlat('tarsat', tarL, 3).map(function (p) { return '<div class="efp-s"' + jelCella(p) + '><span>' + nevHtml(p) + '</span><span><span class="jel s">' + fok[p.karakterId] + '</span> ' + epXY(p) + '</span></div>'; }), 'senkit') + tovabb('tarsat', tarL, 3) + '</div>');
       var hoL = Object.keys(ho).sort(function (a, b) { return ho[b] - ho[a]; });
       h.push('<div class="efp-b"><h4>Legnagyobb nyomás <small>3 kör sebzés</small></h4>' + lista(korlat('nyomas', hoL, 3).map(function (k) {
-        var sz = A.terkep.sectors[k], nev = szektorNev(sz);
+        var sz = A.terkep.sectors[k], nev = szektorNev(sz, k);
         return '<div class="efp-s"><span>' + esc(nev) + '</span><span>' + fmt(ho[k]) + '</span></div>';
       }), 'nincs') + tovabb('nyomas', hoL, 3) + '</div>');
       var tet = A.jatekosok.filter(function (p) { return !p.halott && !!p.tamado === so && !ut.some(function (k) { return k.lovesek.some(function (l) { return l.lovo === p.karakterId; }); }); });
@@ -12702,9 +13228,14 @@ var ErodharcMag = (function () {
     } else h.push('<div class="lab">Az első kör után itt jelenik meg, ki kit lőtt.</div>');
     return h.join('');
   }
-  function szektorNev(sz) {
+  function zaszloSzektor(k) {
+    var A = aktivAllapot(), t = A && A.terkep, M = t && modell(t);
+    return !!M && !!t.flagPresent && (t.tiles || []).some(function (c) { return c[0] === 128 && M.cellak[c[5] * M.w + c[4]] === k; });
+  }
+  function szektorNev(sz, k) {
     if (!sz) return 'udvar';
     try { if (W.FortBattleWindow && typeof W.FortBattleWindow.getSectorLabelText === 'function') { var t = W.FortBattleWindow.getSectorLabelText(sz.sourceId); if (t) return t; } } catch (e) { }
+    if (k != null && zaszloSzektor(k)) return 'Zászló';
     return 'szektor ' + sz.sourceId;
   }
   var OSZT_SOR = ['soldier', 'worker', 'duelist', 'adventurer', 'greenhorn'];
@@ -12746,15 +13277,16 @@ var ErodharcMag = (function () {
     }
     var pt = ''; for (var i = 0; i < zmax; i++) pt += '<span class="potty' + (i < zk ? ' t' : '') + '"></span>';
     var zoldVan = [cs.vedo, cs.tamado].some(function (c) { var o = c.osztalyok[OSZT_KOD.greenhorn]; return o && (o.el + o.kiesett) > 0; });
-    var osz = function (c) {
+    var osz = function (c, old) {
       return OSZT_SOR.map(function (k) {
         var o = c.osztalyok[OSZT_KOD[k]]; if (k === 'greenhorn' && !zoldVan) return '';
-        return '<span class="o">' + osztIkon(k) + ' <b>' + (o ? o.el : 0) + '</b></span>';
+        if (!kapcs.kiem_be) return '<span class="o nk">' + osztIkon(k) + ' <b>' + (o ? o.el : 0) + '</b></span>';
+        return '<span class="o' + (kiemRogz === old + ':' + k ? ' kie' : '') + '" data-efp="oszt:' + old + ':' + k + '" data-oszt="' + old + ':' + k + '">' + osztIkon(k) + ' <b>' + (o ? o.el : 0) + '</b></span>';
       }).join('');
     };
     h.push('<div class="efp-osz"><div class="bal"><span><b>' + (A.kor || 0) + '. kör' + (max ? ' / ' + max : '') + '</b> <span class="lab">· zászló</span> ' + pt + ' <span class="lab">' + zk + ' / ' + zmax + '</span></span>' +
-      '<span class="cs"><b class="t" style="font-size:9px">T </b>' + osz(cs.tamado) + '</span></div><span class="kz">|</span><div>' + osz(cs.vedo) + '<b class="v" style="font-size:9px"> V</b></div></div>');
-    function bar(c, szin) { return '<div class="bar"><div style="width:' + (c.szazalek * 100).toFixed(1) + '%;background:' + szin + '"></div><b>' + c.el + ' / ' + c.letszam + ' él · ' + fmt(c.elet) + ' / ' + fmt(c.eletMax) + '</b></div>'; }
+      '<span class="cs"><b class="t" style="font-size:9px">T </b>' + osz(cs.tamado, 't') + '</span></div><span class="kz">|</span><div>' + osz(cs.vedo, 'v') + '<b class="v" style="font-size:9px"> V</b></div></div>');
+    function bar(c, szin) { return '<div class="efp-elet"><div style="width:' + (c.szazalek * 100).toFixed(1) + '%;background:' + szin + '"></div><b>' + c.el + ' / ' + c.letszam + ' él · ' + fmt(c.elet) + ' / ' + fmt(c.eletMax) + '</b></div>'; }
     function csap(oldal, nev, szin, grad, c) {
       var l = A.jatekosok.filter(function (p) { return !!p.tamado === oldal; }).map(function (p) { var o = ossz(p); o.nev = p.nev; return o; }), s = function (f) { return l.reduce(function (a, x) { return a + (x[f] || 0); }, 0); };
       var tal = s('tal'), lov = s('lov'), kit = s('kit'), kl = s('kl'), legX = l.reduce(function (a, x) { return (x.leg || 0) > (a ? a.leg || 0 : 0) ? x : a; }, null), leg = legX ? legX.leg : 0;
@@ -12767,15 +13299,16 @@ var ErodharcMag = (function () {
         '<span>Legnagyobb</span><b>' + fmt(leg) + (legNev ? ' <span class="lab" style="font-weight:normal">' + esc(legNev) + '</span>' : '') + '</b><span>Online</span><b>' + onl + '</b></div></div>';
     }
     h.push('<div class="ket">' + csap(true, 'Támadók', '#b3201a', 'linear-gradient(#e2412f,#a3150d)', cs.tamado) + csap(false, 'Védők', '#1f55b5', 'linear-gradient(#4d8ce0,#1d4f9a)', cs.vedo) + '</div>');
-    var SZ = [['mind', 'Mind'], ['tamado', 'Támadók'], ['vedo', 'Védők'], ['sajat', 'Saját'], ['elo', 'Élők']];
-    h.push('<div style="margin:2px 0 4px;display:flex;justify-content:space-between"><span>' + SZ.map(function (z) { return '<span class="chip' + (statSzuro === z[0] ? ' a' : '') + '" data-efp="szuro:' + z[0] + '">' + z[1] + '</span>'; }).join('') + '</span>' +
+    var SZ = [['mind', 'Mind'], ['tamado', 'Támadók'], ['vedo', 'Védők'], ['sajat', 'Saját'], ['elo', 'Élők']].concat(kapcs.kovet_be ? [['kov', '★']] : []);
+    h.push('<div style="margin:2px 0 4px;display:flex;justify-content:space-between"><span>' + SZ.map(function (z) { return '<span class="chip' + (statSzuro === z[0] ? ' a' : '') + '" data-efp="szuro:' + z[0] + '"' + (z[0] === 'kov' ? ' title="csak a követett játékosok"' : '') + '>' + z[1] + '</span>'; }).join('') +
+      (kapcs.keres_be ? '<input class="efp-keres" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="Játékos keresése" value="' + esc(keres) + '">' : '') + '</span>' +
       '<span><span class="chip' + (statHalott ? ' a' : '') + '" data-efp="shalott" title="Bekapcsolva a kiesettek is a rangsorban a helyükön (szürkén, ✝); kikapcsolva alul">† is</span>' +
       statHianyHtml() +
       '<span class="chip' + (statKor === 'ossz' ? ' a' : '') + '" data-efp="kor:ossz">Összes kör</span><span class="chip' + (statKor === 'elozo' ? ' a' : '') + '" data-efp="kor:elozo"' + (kor ? '' : ' style="opacity:.5"') + '>Előző kör' + (kor ? ' (' + A.kor + '.)' : '') + '</span></span></div>');
     var ek = statKor === 'elozo';
     var l = A.jatekosok.filter(function (p) {
-      return statSzuro === 'mind' || (statSzuro === 'vedo' && !p.tamado) || (statSzuro === 'tamado' && p.tamado) || (statSzuro === 'sajat' && so !== null && !!p.tamado === so) || (statSzuro === 'elo' && !p.halott);
-    }).map(function (p) { var a = ek ? elozo(p) : ossz(p); a.p = p; a.elet = Math.max(0, p.elet); a.nev = String(p.nev || '').toLowerCase(); if (ek) a.onl = p.online === true ? 1 : p.online === false ? 0 : -1; return a; });
+      return statSzuro === 'mind' || (statSzuro === 'vedo' && !p.tamado) || (statSzuro === 'tamado' && p.tamado) || (statSzuro === 'sajat' && so !== null && !!p.tamado === so) || (statSzuro === 'elo' && !p.halott) || (statSzuro === 'kov' && !!kovetett[p.westId]);
+    }).filter(function (p) { return !egyszeru(keres) || talalat(p); }).map(function (p) { var a = ek ? elozo(p) : ossz(p); a.p = p; a.elet = Math.max(0, p.elet); a.nev = String(p.nev || '').toLowerCase(); if (ek) a.onl = p.online === true ? 1 : p.online === false ? 0 : -1; return a; });
     var rk = statRend;
     l.sort(function (a, b) {
       if (!statHalott && a.p.halott !== b.p.halott) return a.p.halott ? 1 : -1;
@@ -12784,7 +13317,7 @@ var ErodharcMag = (function () {
     });
     var rgS = rangOlvas(aktivFort), vegeOszl = !!er && !ek;
     var th = function (k, n, cim) { return '<th class="r' + (statRend === k ? (statLe ? ' a' : ' a fel') : '') + '" data-efp="rend:' + k + '"' + (cim ? ' title="' + cim + '"' : '') + '>' + n + '</th>'; };
-    var t = '<div class="efp-tbl gorget"><table><tr><th></th><th></th><th></th><th data-efp="rend:nev"' + (statRend === 'nev' ? ' class="a"' : '') + '>Név</th><th data-efp="rend:elet"' + (statRend === 'elet' ? ' class="a"' : '') + '>Életerő</th>' +
+    var t = '<div class="efp-tbl gorget"><table><tr>' + (kapcs.kovet_be ? '<th></th>' : '') + '<th></th><th></th><th></th><th data-efp="rend:nev"' + (statRend === 'nev' ? ' class="a"' : '') + '>Név</th><th data-efp="rend:elet"' + (statRend === 'elet' ? ' class="a"' : '') + '>Életerő</th>' +
       th('okozott', 'Okozott') + th('kapott', 'Kapott') + th('tal', 'Talált', 'talált / leadott lövés') + th('kit', 'Kitért', 'kitért / rá leadott lövés') + th('ko', 'KO') + th('leg', 'Legn.', 'legnagyobb egy lövés') +
       th('onl', 'Onl.', ek ? 'online volt-e a körben' : 'online körök') + (vegeOszl ? th('krit', 'Krit', 'kritikus találat (harc vége)') + th('pd', 'Hal.t.', 'halottnak tettetés (harc vége)') : '') + '</tr>';
     var z = function (v) { return v ? v : '<span class="lab">0</span>'; };
@@ -12793,13 +13326,14 @@ var ErodharcMag = (function () {
       var dot = sajatCs ? '<span class="efp-dot ' + (p.online ? 'z' : 'sz') + '" title="' + (p.online ? 'online' : 'offline') + '"></span>' : '<span class="lab" title="az ellenfél online állapotát a szerver nem küldi">?</span>';
       var ep = '<span class="efp-ep k"><span class="efp-epb" style="width:' + (p.eletMax ? Math.round(a.elet / p.eletMax * 100) : 0) + '%"></span><span class="efp-ept">' + a.elet + ' / ' + p.eletMax + '</span><span class="efp-sziv">♥</span></span>';
       var onl = ek ? (a.onl === 1 ? 'igen' : a.onl === 0 ? 'nem' : '?') : (sajatCs ? a.onl : '?');
-      t += '<tr' + (jelolesBe && !p.halott && p.pozicio != null && p.pozicio >= 0 ? ' data-cella="' + p.pozicio + '"' : '') + ' class="' + (p === sajat ? 'en ' : '') + (p.halott ? 'ko' : '') + '"><td>' + dot + '</td><td>' + (r != null ? rangIkon(r) : sajatCs ? '' : '<span class="lab">?</span>') + '</td><td>' + osztIkon(p.osztalyKulcs) + '</td>' +
+      t += '<tr' + (jelolesBe && !p.halott && p.pozicio != null && p.pozicio >= 0 ? ' data-cella="' + p.pozicio + '"' : '') + ' class="' + (p === sajat ? 'en ' : '') + (p.halott ? 'ko' : '') + (egyszeru(keres) && l.length === 1 ? ' efp-tal' : '') + '">' + (kapcs.kovet_be ? '<td class="efp-csil' + (kovetett[p.westId] ? ' be' : '') + '" data-efp="kovet:' + p.westId + '" title="' + (kovetett[p.westId] ? 'követés vége' : 'követés: kék gyűrű a térképen') + '">' + (kovetett[p.westId] ? '★' : '☆') + '</td>' : '') + '<td>' + dot + '</td><td>' + (r != null ? rangIkon(r) : sajatCs ? '' : '<span class="lab">?</span>') + '</td><td>' + osztIkon(p.osztalyKulcs) + '</td>' +
         '<td class="nev"><a class="efp-nev ' + (p.halott ? '' : (p.tamado ? 't' : 'v')) + '" data-efp="profil:' + p.westId + '" title="profil megnyitása">' + esc(p.nev) + '</a>' + (p.halott ? ' ✝' : '') + '</td><td>' + ep + '</td>' +
         '<td class="r"><b>' + z(a.okozott ? fmt(a.okozott) : 0) + '</b></td><td class="r">' + z(a.kapott ? fmt(a.kapott) : 0) + '</td>' +
         '<td class="r">' + (a.lov ? a.tal + '/' + a.lov : '<span class="lab">-</span>') + '</td><td class="r">' + (a.kl ? a.kit + '/' + a.kl : '<span class="lab">-</span>') + '</td>' +
         '<td class="r">' + z(a.ko) + '</td><td class="r">' + z(a.leg ? fmt(a.leg) : 0) + '</td><td class="r">' + onl + '</td>' +
         (vegeOszl ? '<td class="r">' + z(a.krit) + '</td><td class="r">' + z(a.pd) + '</td>' : '') + '</tr>';
     });
+    if (!l.length) t += '<tr><td colspan="14" class="c lab">' + (statSzuro === 'kov' && !egyszeru(keres) ? 'Nincs követett játékos: a név előtti csillaggal jelölhetsz meg valakit.' : 'Nincs találat.') + '</td></tr>';
     h.push(t + '</table></div>');
     var ne = nemErkezett(A);
     if (ne != null) h.push('<div class="lab" style="margin-top:2px">Nem érkezett meg: ' + ne + ' fő</div>');
@@ -12897,7 +13431,7 @@ var ErodharcMag = (function () {
         var inf = info.get(this);
         if (inf && /window=profile/.test(inf.u) && /mode=init/.test(inf.u)) {
           var pid = /playerId=(\d+)/.exec(typeof body === 'string' ? body : ''), px = this;
-          if (pid) px.addEventListener('load', csVedett(function () { try { var j = JSON.parse(px.responseText); ruhaTarol(pid[1], j && j.wear ? j : j && j.data); } catch (e) { } }, "fegyverbe:load"));
+          if (pid) px.addEventListener('load', csVedett(function () { try { var j = JSON.parse(px.responseText); varosTarol(j && j.town ? j : j && j.data); } catch (e) { } }, "fegyverbe:load"));
         }
         if (inf && /fort_battlepage|getfortmap/.test(inf.u)) {
           var b = typeof body === 'string' ? body : '', xhr = this;
@@ -12909,6 +13443,7 @@ var ErodharcMag = (function () {
     };
     try { Object.defineProperty(XP, '__efHorog', { value: true }); } catch (e) { }
   })();
+  if (atvesz) atvesz(function (u, f, x) { try { eloValasz(u, f, x); } catch (e) { hiba('korai válasz', e); } });
   function eloValasz(u, fortId, xhr) {
     if (xhr.responseType !== '' && xhr.responseType !== 'text') return;
     var j = null; try { j = JSON.parse(xhr.responseText); } catch (e) { return; }
@@ -12928,124 +13463,12 @@ var ErodharcMag = (function () {
     try { W.Ajax.remoteCallMode('fort_battlepage', 'index', { fort_id: fortId }, csVedett(function () { valtozott = true; }, "fegyverbe:válasz remoteCallMode")); } catch (e) { hiba('frissítés', e); return false; }
     return true;
   }
-  var RUHA_KEP = { health: 'strength', leadership: 'charisma', aim: 'dexterity', dodge: 'flexibility', hide: 'flexibility', pitfall: 'dexterity' };
-  function egeszFel(x) { return Math.ceil(Math.round(x * 1e6) / 1e6); }
-  function ruhaSzamol(szint, wear) {
-    var IM = W.ItemManager, SM = W.west && W.west.storage && W.west.storage.ItemSetManager;
-    if (!IM || typeof IM.get !== 'function' || !wear) return null;
-    var e = {}, fb = { offense: 0, defense: 0, resistance: 0 }, sz = { offense: 0, defense: 0, damage: 0 }, kozelito = false, szettDb = {};
-    var add = function (k, v) { e[k] = (e[k] || 0) + v; };
-    Object.keys(wear).forEach(function (hely) {
-      if (hely === 'player_id' || !wear[hely]) return;
-      var it = null; try { it = IM.get(wear[hely]); } catch (x) { }
-      if (!it || !it.bonus) return;
-      var lv = Number(it.item_level) || 0, f = 1 + lv / 10, b = it.bonus;
-      if (it.set) szettDb[it.set] = (szettDb[it.set] || 0) + 1;
-      ['skills', 'attributes'].forEach(function (cs) { var o = b[cs]; if (o && !Array.isArray(o)) Object.keys(o).forEach(function (k) { add(k, Number(o[k]) || 0); }); });
-      if (b.fortbattle) { fb.offense += b.fortbattle.offense || 0; fb.defense += b.fortbattle.defense || 0; fb.resistance += b.fortbattle.resistance || 0; }
-      if (b.fortbattlesector) { sz.offense += b.fortbattlesector.offense || 0; sz.defense += b.fortbattlesector.defense || 0; sz.damage += b.fortbattlesector.damage || 0; }
-      (b.item || []).forEach(function (x) {
-        if (x.type === 'character' && x.bonus && (x.bonus.type === 'skill' || x.bonus.type === 'attribute') && x.bonus.name) {
-          var v = egeszFel(x.bonus.value * szint); if (lv) v = Math.round(v * f);
-          add(x.bonus.name, v);
-        } else if (x.type === 'fortbattle') {
-          if (lv) kozelito = true;
-          var o = x.isSector ? sz : fb; if (o[x.name] != null) o[x.name] += Number(x.value) || 0;
-        }
-      });
-    });
-    Object.keys(szettDb).forEach(function (k) {
-      var s = null; try { s = SM && typeof SM.get === 'function' ? SM.get(k) : null; } catch (x) { }
-      if (!s || !s.bonus) return;
-      var gy = {};
-      for (var n = 2; n <= szettDb[k]; n++) (s.bonus[n] || s.bonus[String(n)] || []).forEach(function (x) {
-        if (x.type === 'character' && x.bonus && (x.bonus.type === 'skill' || x.bonus.type === 'attribute') && x.bonus.name) gy[x.bonus.name] = (gy[x.bonus.name] || 0) + x.bonus.value;
-        else if (x.type === 'fortbattle') { var o = x.isSector ? sz : fb; if (o[x.name] != null) o[x.name] += Number(x.value) || 0; }
-      });
-      Object.keys(gy).forEach(function (nm) { add(nm, egeszFel(gy[nm] * szint)); });
-    });
-    var ki = { kozelito: kozelito, nyers: e };
-    Object.keys(RUHA_KEP).forEach(function (k) { ki[k] = (e[k] || 0) + (e[RUHA_KEP[k]] || 0); });
-    ki.fbTam = fb.offense; ki.fbVed = fb.defense; ki.fbEll = fb.resistance; ki.szSeb = sz.damage; ki.szTam = sz.offense; ki.szVed = sz.defense;
-    return ki;
-  }
-  var ruhaTar = olvas('ruha_tar', {}) || {}, ruhaSor = [], ruhaIdozito = null, ruhaSzunet = false, RUHA_REGI = 12 * 3600e3;
   var varosTar = olvas('varos_tar', {}) || {};
-  function ruhaTarol(id, resp) {
-    if (!resp || !resp.wear || id == null) return;
-    var w = {}; Object.keys(resp.wear).forEach(function (k) { if (k !== 'player_id' && resp.wear[k]) w[k] = resp.wear[k]; });
-    ruhaTar[String(id)] = { ido: Date.now(), szint: resp.level, wear: w };
-    var tw = resp.town;
-    if (tw && tw.town_id != null && tw.town_x != null && tw.town_y != null) { varosTar[String(tw.town_id)] = { x: Number(tw.town_x), y: Number(tw.town_y), nev: tw.name || '', ido: Date.now() }; ir('varos_tar', varosTar); }
-    Object.keys(ruhaTar).forEach(function (k) { if (Date.now() - (ruhaTar[k].ido || 0) > 7 * 864e5) delete ruhaTar[k]; });
-    ir('ruha_tar', ruhaTar); valtozott = true;
+  function varosTarol(resp) {
+    var tw = resp && resp.town;
+    if (tw && tw.town_id != null && tw.town_x != null && tw.town_y != null) { varosTar[String(tw.town_id)] = { x: Number(tw.town_x), y: Number(tw.town_y), nev: tw.name || '', ido: Date.now() }; ir('varos_tar', varosTar); valtozott = true; }
   }
-  function ruhaErtek(id) { var r = ruhaTar[String(id)]; return r ? ruhaSzamol(r.szint, r.wear) : null; }
-  function ruhaKell(id) { var r = ruhaTar[String(id)]; return !r || Date.now() - (r.ido || 0) > RUHA_REGI; }
-  var ruhaMindMeg = false, ruhaMegIdo = null, ruhaUtolso = 0, ruhaFolyik = {}, ruhaFriss = {};
-  function ruhaKer(id) {
-    ruhaUtolso = Date.now(); ruhaFolyik[id] = true;
-    setTimeout(function () { if (ruhaFolyik[id]) { delete ruhaFolyik[id]; valtozott = true; } }, 15000);
-    try {
-      W.Ajax.remoteCallMode('profile', 'init', { playerId: id }, csVedett(function (resp) {
-        try { ruhaTarol(id, resp && resp.wear ? resp : resp && resp.data); } catch (e) { hiba('ruha', e); }
-        delete ruhaFolyik[id]; ruhaFriss[id] = Date.now(); valtozott = true;
-        setTimeout(function () { valtozott = true; }, 3100);
-      }, "fegyverbe:válasz remoteCallMode"));
-    } catch (e) { delete ruhaFolyik[id]; hiba('ruha kérés', e); }
-  }
-  function ruhaIndit() {
-    ruhaSzunet = false;
-    if (!ruhaSor.length) { valtozott = true; return; }
-    var lepes = function () {
-      var id = ruhaSor.shift();
-      if (id == null) { clearInterval(ruhaIdozito); ruhaIdozito = null; valtozott = true; return; }
-      ruhaKer(id); valtozott = true;
-      if (!ruhaSor.length) { clearInterval(ruhaIdozito); ruhaIdozito = null; }
-    };
-    var kesl = Math.max(0, 2000 - (Date.now() - ruhaUtolso));
-    ruhaIdozito = setInterval(lepes, 2000);
-    setTimeout(function () { if (ruhaIdozito) lepes(); }, kesl);
-  }
-  function ruhaGomb(F) {
-    if (ruhaIdozito) { clearInterval(ruhaIdozito); ruhaIdozito = null; ruhaSzunet = true; valtozott = true; return; }
-    if (ruhaSzunet && ruhaSor.length) { ruhaIndit(); return; }
-    if (!F || !F.lista) return;
-    var ids = F.lista.filter(function (p) { return p.id != null; }).map(function (p) { return p.id; });
-    var hiany = ids.filter(function (id) { return ruhaKell(id); });
-    if (hiany.length) { ruhaMindMeg = false; ruhaSor = hiany; ruhaIndit(); return; }
-    if (!ruhaMindMeg) {
-      ruhaMindMeg = true; clearTimeout(ruhaMegIdo);
-      ruhaMegIdo = setTimeout(function () { ruhaMindMeg = false; valtozott = true; }, 5000);
-      valtozott = true; return;
-    }
-    ruhaMindMeg = false; clearTimeout(ruhaMegIdo); ruhaSor = ids; ruhaIndit();
-  }
-  function ruhaEgy(id) {
-    if (id == null || ruhaFolyik[id]) return;
-    if (ruhaIdozito) { ruhaSor = ruhaSor.filter(function (x) { return String(x) !== String(id); }); ruhaSor.unshift(id); valtozott = true; return; }
-    var kesl = Math.max(0, 2000 - (Date.now() - ruhaUtolso));
-    ruhaFolyik[id] = true; valtozott = true;
-    setTimeout(function () { ruhaKer(id); }, kesl);
-  }
-  function ruhaAllas(F) {
-    var l = F.lista.filter(function (p) { return p.id != null; }), van = l.filter(function (p) { return ruhaTar[String(p.id)]; });
-    var legregebbi = van.reduce(function (a, p) { var t = ruhaTar[String(p.id)].ido || 0; return a == null || t < a ? t : a; }, null);
-    return { kesz: van.length, ossz: l.length, hiany: l.filter(function (p) { return ruhaKell(p.id); }).length, sor: ruhaSor.length, fut: !!ruhaIdozito, szunet: ruhaSzunet && ruhaSor.length > 0, ido: legregebbi };
-  }
-  function oraPerc(t) { var d = new Date(t); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
-  var harcErtek = olvas('harc_ertek', {}) || {};
-  function harcErtekMent(v) {
-    if (!v || !v.eredmeny) return;
-    var d = new Date(v.ido || Date.now()), nap = ('0' + (d.getMonth() + 1)).slice(-2) + '.' + ('0' + d.getDate()).slice(-2) + '.', db = 0;
-    Object.keys(v.eredmeny).forEach(function (w) {
-      var s = v.eredmeny[w] && v.eredmeny[w].secret; if (!s || s.leadership == null) return;
-      harcErtek[String(w)] = { ido: d.getTime(), nap: nap, leadership: s.leadership, aim: s.aim, dodge: s.dodge, hide: s.hide, pitfall: s.pitfall };
-      db++;
-    });
-    Object.keys(harcErtek).forEach(function (k) { if (Date.now() - (harcErtek[k].ido || 0) > 60 * 864e5) delete harcErtek[k]; });
-    if (db) { ir('harc_ertek', harcErtek); valtozott = true; }
-  }
+  ['ruha_tar', 'harc_ertek'].forEach(function (k) { if (olvas(k, null)) ir(k, null); });
   var RANG_SZOVEG = { 4: 'Előléptetés őrnaggyá', 3: 'Előléptetés kapitánnyá', 2: 'Kinevezés őrmesternek', 1: 'Kinevezés közlegénnyé', 0: 'Kinevezés újonccá', '-1': 'Kinevezés tartalékosnak', '-2': 'Megbélyegzés árulóként' };
   var kijelolt = {}, felkSzuro = 'mind', csopRang = 1, csopMegerosit = false, rangKuldes = false, rangDoboz = null;
   function sajatRang(F) {
@@ -13095,12 +13518,12 @@ var ErodharcMag = (function () {
     var fortId = felkFortId(t), r = eloAdat[fortId], G = gfModell(eloTerkep[fortId]);
     if (r && r.v.playerlist) {
       var fc = r.v.fortCoords, en = W.Character || {};
-      return { forras: 'szerver', ido: r.ido, fortCoords: fc, G: G, lista: r.v.playerlist.map(function (p) {
+      return { forras: 'szerver', ido: r.ido, fortCoords: fc, G: G, vedo: !!r.v.isDefender, lista: r.v.playerlist.map(function (p) {
         var cella = p.player_id == en.playerId && r.v.selfIdx != null ? r.v.selfIdx : p.idx;
         var sz = G && cella >= 0 ? G.szektorok[G.cellak[cella]] : null;
         var ob = sz && sz.classBonus && sz.classType === OSZT_KOD[p['class']] ? sz.classBonus : 0;
         return { id: p.player_id, nev: p.name, cella: cella, osztaly: p['class'], varos: p.townname || '', townId: p.town_id != null ? p.town_id : null, szint: p.level, rang: Number(p.privilege),
-          elet: p.currhealth, eletMax: p.maxhealth, erodnel: fc && p.coords ? (p.coords.x == fc.x && p.coords.y == fc.y) : null, besorozta: p.officername || null,
+          szabaduszo: !!p.freelancer, elet: p.currhealth, eletMax: p.maxhealth, erodnel: fc && p.coords ? (p.coords.x == fc.x && p.coords.y == fc.y) : null, besorozta: p.officername || null,
           tb: sz ? sz.attackerBonus || 0 : null, vb: sz ? sz.defenderBonus || 0 : null, mag: sz ? sz.height || 0 : null, ob: sz ? ob : null };
       }) };
     }
@@ -13108,56 +13531,47 @@ var ErodharcMag = (function () {
     if (!f || !f.megnyitva) return null;
     return { forras: 'dom', G: G, lista: f.lista.map(function (p) { return { id: null, nev: p.nev, cella: p.cella, osztaly: p.osztaly, varos: p.varos, szint: null, rang: null, elet: null, eletMax: null, erodnel: null, tb: null, vb: null, mag: null, ob: null }; }) };
   }
-  var felkRend = { k: 'leadership', le: true };
+  var felkRend = { k: 'varh', le: true };
   var OSZT_RANG = { soldier: 5, worker: 4, duelist: 3, adventurer: 2, greenhorn: 1 };
-  var RUHA_OSZLOP = [['health', 'ÉP', 'életerő pont'], ['leadership', 'Irány.', 'irányítás', 1], ['aim', 'Célz.', 'célzás', 1],
-    ['dodge', 'Kitér.', 'kitérés', 1], ['hide', 'Rejt.', 'rejtőzés', 1], ['pitfall', 'Csap.', 'csapdaállítás', 1],
-    ['fbTam', 'Tám.', 'erődharc támadás (ruha)'], ['fbVed', 'Véd.', 'erődharc védekezés (ruha)'], ['fbEll', 'Ell.', 'erődharc ellenállás (ruha)']];
-  function cellaErtek(p, o) {
-    var h = o[3] && p.harc ? p.harc[o[0]] : null;
-    if (h != null) return { v: h, ruha: false };
-    if (p.ruha && p.ruha[o[0]] != null) return { v: p.ruha[o[0]], ruha: /^(health|leadership|aim|dodge|hide|pitfall)$/.test(o[0]) };
-    return null;
-  }
   function varosHtml(p) {
     if (!p.varos) return '<span class="lab">-</span>';
     var v = p.townId != null ? varosTar[String(p.townId)] : null;
-    if (!v) return '<span title="' + esc(p.varos) + ' (a város helye a ruha frissítése után ismert: ↻)">' + esc(p.varos) + '</span>';
+    if (!v) return '<span title="' + esc(p.varos) + ' (a játékos profiljának megnyitása után kattintható)">' + esc(p.varos) + '</span>';
     return '<a class="efp-nev efp-varosl" data-efp="varos:' + v.x + ':' + v.y + '" title="' + esc(p.varos) + ': város megnyitása">' + esc(p.varos) + '</a>';
   }
   function felkLathato(F) {
     if (!F) return [];
-    return F.lista.filter(function (p) { return felkSzuro === 'mind' || (felkSzuro === 'ujonc' && p.rang === 0) || (felkSzuro === 'nincsott' && p.erodnel === false); });
+    return F.lista.filter(function (p) { return felkSzuro === 'mind' || (felkSzuro === 'ujonc' && p.rang === 0) || (felkSzuro === 'nincsott' && p.erodnel === false) || (felkSzuro === 'nincseh' && !ehAdat(p.id).length); });
   }
+  function listaVar(t) { var r = eloAdat[felkFortId(t)]; return !!(r && r.kerve && Date.now() - r.kerve < 5000); }
   function felkHtml(t) {
     var F = felkLista(t), h = [];
-    if (!F) return '<div class="efp-b kiem"><h4>Adat</h4><div>Még nem jött adat a játéktól. Kattints a fenti Lista gombra, vagy nyisd meg a natív <b>Játékoslista</b> linket.</div></div>';
+    if (!F) return '<div class="efp-b kiem"><h4>Adat</h4><div>Még nem jött meg a bajtársak listája.</div><div style="margin-top:5px"><span class="chip a" data-efp="frissites" title="1 lekérdezés, ugyanaz, mint az ablak megnyitásakor">' + (listaVar(t) ? 'Lista …' : 'Lista lekérése ⟳') + '</span></div></div>';
     var l = F.lista, ott = l.filter(function (p) { return p.erodnel; }).length;
     var se = l.reduce(function (a, p) { return a + (p.elet || 0); }, 0), sm = l.reduce(function (a, p) { return a + (p.eletMax || 0); }, 0);
     var rg = rangOlvas(felkFortId(t));
     l.forEach(function (p) {
       if (p.id != null && rg[String(p.id)]) p.rang = rg[String(p.id)].rank;
-      p.ruha = p.id != null ? ruhaErtek(p.id) : null;
-      p.harc = p.id != null ? harcErtek[String(p.id)] || null : null;
+      p.eh = ehOssz(p.id);
     });
-    var szerver = F.forras === 'szerver', ra = szerver ? ruhaAllas(F) : null, jog = szerver && rangJog(F);
-    var ruhaCim = !ra ? '' : ra.fut ? 'Szünet · még ' + ra.sor + ' …' : ra.szunet ? 'Folytatás · még ' + ra.sor :
-      !ra.kesz ? 'Ruhák betöltése · 0 / ' + ra.ossz : ra.hiany ? 'Ruhák: ' + ra.hiany + ' hiányzik ⟳' :
-      ruhaMindMeg ? 'Mind újra? ' + ra.ossz + ' profil, kb. ' + (ra.ossz * 2) + ' mp' : 'Ruhák: ' + oraPerc(ra.ido) + ' · ' + ra.kesz + ' / ' + ra.ossz + ' ⟳';
-    var ruhaBub = !ra ? '' : ra.fut ? 'Futás: 2 mp-enként 1 profil. Érintésre szünetel.' : ra.szunet ? 'Szünetel. Érintésre folytatja.' :
-      ra.hiany ? 'Hiányzó vagy 12 óránál régebbi ruhák betöltése (' + ra.hiany + ' profil), 2 mp-enként 1 (ugyanaz, mint a profil megnyitása).' :
-      'Mindenki ruhájának újratöltése (' + ra.ossz + ' profil, 2 mp-enként 1), megerősítéssel. Egy embert a sor végi ↻ frissít.';
+    var nHarc = Object.keys(ehArch.b).length;
+    var legujabb = Object.keys(ehArch.b).reduce(function (a, k) { return Math.max(a, ehArch.b[k].ido || 0); }, 0);
+    var ehCim = ehIdozito ? 'Korábbi EH: ' + ehAll.kesz + ' / ' + (ehAll.kesz + ehSor.length) + ' harc … ⏸' : ehSzunet && ehSor.length ? 'Korábbi EH: folytatás · még ' + ehSor.length :
+      ehAll.fut ? 'Korábbi EH: lista …' : nHarc ? 'Korábbi EH: ' + nHarc + ' harc · ' + napCim(legujabb) + ' ⟳' : 'Korábbi EH letöltése ⟳';
+    var ehBub = 'A korábbi erődharcok adatai a szerver archívumából (Legutóbbi harcok). 1 kérés a listára, utána harconként 1 kérés 2 mp-enként, csak ami még nincs meg; legfeljebb ' + EH_MAX + ' harc, 14 nap. Futás közben érintésre szünetel.';
+    var szerver = F.forras === 'szerver', jog = szerver && rangJog(F);
     h.push('<div class="efp-fej"><span><b>Bajtársak ' + l.length + '</b>' +
       (szerver ? ' · <span class="efp-dot z"></span> az erődnél ' + ott : '') + '</span>' +
-      '<span class="efp-frs">' + (ra ? '<span class="chip' + (ra.fut ? ' a' : ruhaMindMeg && !ra.hiany && !ra.szunet ? ' meg' : '') + '" data-efp="ruha" title="' + esc(ruhaBub) + '">' + ruhaCim + '</span>' : '') +
+      '<span class="efp-frs">' + (szerver && nHarc ? '<span class="chip' + (ehIdozito ? ' a' : '') + '" data-efp="eh" title="' + esc(ehBub) + '">' + ehCim + '</span>' : '') +
       '<span class="chip" data-efp="frissites" title="Bajtársak lista frissítése: 1 lekérdezés (ugyanaz, mint az ablak megnyitásakor)">Lista: <span id="efp-kor"></span> ⟳</span></span></div>');
     if (szerver) {
       var vo = varhOsszeg(l), pr = sm ? Math.round(se / sm * 100) : 0;
-      var jobb = vo.nHarc ? '<div title="A Várható erő fül adataiból: a legutóbbi erődharc életereje; akiről nincs adat, annál a mostani"><div class="k">Várható erődharc életerő</div><div class="v" style="color:#5e2f7a">' + fmt(vo.ossz) + '</div>' +
+      var jobb = vo.nHarc ? '<div title="A legutóbbi erődharc életereje; akiről nincs EH adat, annál a mostani"><div class="k">Várható erődharc életerő</div><div class="v" style="color:#5e2f7a">' + fmt(vo.ossz) + '</div>' +
           '<div class="efp-nsav eh"><b style="width:' + Math.round(vo.nEh / Math.max(1, l.length) * 100) + '%"></b><span>' + vo.nEh + ' / ' + l.length + ' fő EH adatból · ' + napCim(vo.legujabb) + '</span></div></div>' :
-        '<div style="display:flex;flex-direction:column;justify-content:center;align-items:center"><div class="k">Várható erődharc életerő</div><span class="chip a" data-efp="eh" style="margin-top:4px">' + (ehAll.fut ? 'Korábbi EH: …' : 'Korábbi EH letöltése ⟳') + '</span>' + (ehAll.hiba ? '<div class="k" style="margin-top:2px;color:#7a0f0a">' + esc(ehAll.hiba) + '</div>' : '<div class="k" style="margin-top:2px">a Várható erő fülön is</div>') + '</div>';
+        '<div style="display:flex;flex-direction:column;justify-content:center;align-items:center"><div class="k">Várható erődharc életerő</div><span class="chip a" data-efp="eh" style="margin-top:4px">' + (ehAll.fut ? 'Korábbi EH: …' : 'Korábbi EH letöltése ⟳') + '</span>' + (ehAll.hiba ? '<div class="k" style="margin-top:2px;color:#7a0f0a">' + esc(ehAll.hiba) + '</div>' : '') + '</div>';
       h.push('<div class="efp-nagy"><div><div class="k">Csapat életereje most</div><div class="v">' + fmt(se) + ' <small>/ ' + fmt(sm) + '</small></div>' +
         '<div class="efp-nsav"><b style="width:' + pr + '%"></b><span>' + pr + '%' + (sm > se ? ' · hiányzik ' + fmt(sm - se) : '') + '</span></div></div>' + jobb + '</div>');
+      if (ehAll.hiba && vo.nHarc) h.push('<div class="efp-src" style="text-align:right;color:#7a0f0a">' + esc(ehAll.hiba) + '</div>');
     }
     var db = {}; l.forEach(function (p) { if (p.rang != null && !isNaN(p.rang)) db[p.rang] = (db[p.rang] || 0) + 1; });
     var rs = [5, 4, 3, 2, 1, 0, -1, -2].filter(function (r) { return db[r]; });
@@ -13166,6 +13580,8 @@ var ErodharcMag = (function () {
     var nKij = l.filter(function (p) { return kijelolt[p.id]; }).length;
     var nVal = jog ? l.filter(function (p) { return kijelolt[p.id] && p.rang !== csopRang && adhatoRangok(F, p.rang).indexOf(csopRang) >= 0; }).length : 0;
     var SZ = [['mind', 'Mind'], ['ujonc', 'Csak újoncok · ' + nUj], ['nincsott', 'Nincs ott · ' + nNo]];
+    if (nHarc) SZ.push(['nincseh', 'Nincs EH adat · ' + l.filter(function (p) { return !p.eh; }).length]);
+    else if (felkSzuro === 'nincseh') felkSzuro = 'mind';
     h.push('<div class="efp-tobor"><span>' + SZ.map(function (z) { return '<span class="chip' + (felkSzuro === z[0] ? ' a' : '') + '" data-efp="fszuro:' + z[0] + '">' + z[1] + '</span>'; }).join('') + '</span>' +
       (jog && nKij ? '<span><b>' + nKij + ' kijelölve:</b> <span class="chip" data-efp="csoprang">' + rangIkon(csopRang) + ' ' + esc(rangCim(RANG_KULCS[csopRang + 2])) + ' ▾</span>' +
         '<span class="chip a" data-efp="csopkuld">' + (rangKuldes ? 'Küldés…' : csopMegerosit ? 'Biztos? ' + nVal + ' fő → ' + esc(rangCim(RANG_KULCS[csopRang + 2])) + (nKij > nVal ? ' (' + (nKij - nVal) + ' nem változik)' : '') : 'Rangosztás (1 kérés)') + '</span></span>' : '') + '</div>');
@@ -13175,9 +13591,10 @@ var ErodharcMag = (function () {
       if (k === 'osztaly') return OSZT_RANG[p.osztaly] || null;
       if (k === 'nev') return String(p.nev || '').toLowerCase();
       if (k === 'varos') return p.varos ? String(p.varos).toLowerCase() : null;
-      if (k === 'adat') return p.harc ? 2 : p.ruha ? 1 : null;
-      var o = RUHA_OSZLOP.filter(function (x) { return x[0] === k; })[0];
-      if (o) { var c = cellaErtek(p, o); return c ? c.v : null; }
+      if (k === 'varh') return p.eh ? p.eh.e0.hp : null;
+      if (k === 'fegy') return p.eh && p.eh.e0.wmax ? p.eh.e0.wmax : null;
+      if (k === 'utolso') return p.eh ? p.eh.e0.ido : null;
+      if (k === 'atl' || k === 'tal' || k === 'kit') return p.eh ? p.eh[k] : null;
       return p[k] != null ? p[k] : null;
     };
     var s = felkLathato(F).sort(function (a, b) {
@@ -13192,40 +13609,38 @@ var ErodharcMag = (function () {
     var th = function (key, n, r, cim) { return '<th class="' + (r ? 'r' : '') + '" data-efp="frend:' + key + '"' + (cim ? ' title="' + cim + '"' : '') + '>' + n + (felkRend.k === key ? (felkRend.le ? ' ▾' : ' ▴') : '') + '</th>'; };
     var mindJel = s.length && s.every(function (p) { return kijelolt[p.id]; });
     var t2 = '<table><tr>' + (jog ? '<th data-efp="jelmind" title="mind kijelölése"><span class="efp-jel' + (mindJel ? ' be' : '') + '"></span></th>' : '') +
-      th('erodnel', '\u25CF', 0, 'az erődnél van-e') + th('rang', 'Rang', 0, 'rang') + th('osztaly', 'Oszt.', 0, 'osztály') + th('nev', 'Név') + th('varos', 'Város', 0, 'város') + th('szint', 'Szint', 1) + th('elet', 'Életerő') +
-      RUHA_OSZLOP.map(function (o) { return th(o[0], o[1], 1, o[2]); }).join('') + (szerver ? '<th title="ruha frissítése (1 profil)"></th>' : '') + '</tr>';
+      th('erodnel', '\u25CF', 0, 'az erődnél van-e') + th('rang', 'Rang', 0, 'rang') + th('osztaly', 'Oszt.', 0, 'osztály') + th('nev', 'Név') + th('varos', 'Város', 0, 'város') + th('szint', 'Szint', 1) + th('elet', szerver ? 'Most' : 'Életerő', 0, 'mostani életerő') +
+      (!szerver ? '' : th('varh', 'Várható', 0, 'a legutóbbi erődharc életereje') + th('fegy', 'Fegyver', 1, 'fegyver sebzése a legutóbbi erődharcban') + th('atl', 'Átl. sebzés', 1, 'okozott sebzés harconként, a letöltött harcok átlaga') +
+        th('tal', 'Talált', 1, 'a lövései hány százaléka talált') + th('kit', 'Kitért', 1, 'a rá leadott lövések hány százaléka elől tért ki') + th('utolso', 'Utolsó', 1, 'a legutóbbi erődharca')) + '</tr>';
     var sz = F.G ? F.G.szazalek : true, en = sajatRang(F);
     s.forEach(function (p) {
       var dot = p.erodnel == null ? '' : '<span class="efp-dot ' + (p.erodnel ? 'z' : 'p') + '" title="' + (p.erodnel ? 'az erődnél' : 'még nincs az erődnél') + '"></span>';
       var nev = p.id != null ? '<a class="efp-nev efp-nevk" data-efp="profil:' + p.id + '" title="profil megnyitása' + (p.varos ? ' (' + esc(p.varos) + ')' : '') + (p.besorozta ? ', besorozta: ' + esc(p.besorozta) : '') + '">' + esc(p.nev) + '</a>' : esc(p.nev);
       if (p.cella < 0) nev += ' <span class="efp-ism" title="nincs lerakva">?</span>';
       var ep = p.eletMax ? '<span class="efp-ep k"><span class="efp-epb" style="width:' + Math.round(Math.max(0, p.elet) / p.eletMax * 100) + '%"></span><span class="efp-ept">' + p.elet + ' / ' + p.eletMax + '</span><span class="efp-sziv">♥</span></span>' : '';
-      var ru = (p.ruha || p.harc) ? RUHA_OSZLOP.map(function (o) {
-        var c = cellaErtek(p, o);
-        if (!c) return '<td class="r"><span class="lab">·</span></td>';
-        var apr = p.ruha && p.ruha.kozelito && /^(fb|sz)/.test(o[0]);
-        return '<td class="r efp-sz' + (c.ruha ? ' efp-ruha' : '') + (apr ? ' efp-kozel' : '') + '"' + (apr ? ' title="közelítő: fejlesztett tárgy erődharc bónusza (nincs mérve)"' : '') + (o[0] === felkRend.k ? ' style="font-weight:bold"' : '') + '>' + (c.v ? (c.ruha ? '+' : '') + fmt(c.v) : '<span class="lab">0</span>') + '</td>';
-      }).join('') : '<td colspan="' + RUHA_OSZLOP.length + '" class="c lab">' + (p.id != null && (ruhaIdozito || ruhaSzunet) && ruhaSor.indexOf(p.id) >= 0 ? '·' : '') + '</td>';
+      var szz = function (x) { return x == null ? '<span class="lab">-</span>' : '<b>' + Math.round(x) + '%</b>'; };
+      var ru = !szerver ? '' : p.eh ?
+          '<td><span class="efp-ep k eh"><span class="efp-epb" style="width:100%"></span><span class="efp-ept">' + fmt(p.eh.e0.hp) + '</span></span>' + (p.eh.elt ? '<span class="efp-ing">' + ING_SVG + '</span>' : '') + '</td>' +
+          '<td class="r">' + (p.eh.e0.wmax ? p.eh.e0.wmin + '-' + p.eh.e0.wmax : '-') + '</td><td class="r">' + fmt(p.eh.atl) + '</td><td class="r">' + szz(p.eh.tal) + '</td><td class="r">' + szz(p.eh.kit) + '</td><td class="r efp-src">' + napCim(p.eh.e0.ido) + '</td>' :
+          '<td colspan="6" class="c lab">' + (nHarc ? 'nincs EH adat az utolsó ' + nHarc + ' harcból' : 'a korábbi harcok még nincsenek letöltve') + '</td>';
       var bub = [p.nev + (p.varos ? ' \u00b7 ' + p.varos : '')];
-      bub.push(p.harc ? 'teljes érték: ' + p.harc.nap + ' harc vége' : p.ruha ? 'csak ruha- és szettbónusz (+)' : 'még nincs adat');
-      var sb = (p.ruha && p.ruha.szSeb ? 'szektor sebzés (ruha): ' + p.ruha.szSeb : '') + (p.tb != null ? (p.ruha && p.ruha.szSeb ? ' \u00b7 ' : '') + 'szektor: támadó ' + bonuszFmt(p.tb, sz) + ', védő ' + bonuszFmt(p.vb, sz) + ', magas ' + p.mag + (p.ob ? ', osztály ' + bonuszFmt(p.ob, sz) : '') : '');
+      if (szerver) {
+        if (p.eh) {
+          bub.push(p.eh.n + ' harcból: talált ' + p.eh.hit + ' / ' + p.eh.love + ', kitért ' + p.eh.dodge + ' / ' + p.eh.ra);
+          bub.push('utolsó harca: ' + (p.eh.e0.erod ? p.eh.e0.erod + ', ' : '') + 'okozott ' + fmt(p.eh.e0.ok || 0));
+          if (p.eh.elt) bub.push('↕ ' + napRagos(p.eh.elt.ido) + ' még ' + fmt(p.eh.elt.hp) + ' ÉP volt');
+          if (legujabb && p.eh.e0.ido < legujabb) bub.push('az utolsó harcot kihagyta');
+        } else if (nHarc) bub.push('A várható életerőben a mostani értékkel számol; erődharc ruhában több lehet.');
+      }
+      var sb = (p.tb != null ? 'szektor: támadó ' + bonuszFmt(p.tb, sz) + ', védő ' + bonuszFmt(p.vb, sz) + ', magas ' + p.mag + (p.ob ? ', osztály ' + bonuszFmt(p.ob, sz) : '') : '');
       if (sb) bub.push(sb);
       var cim = ' title="' + esc(bub.join('\n')) + '"';
       var rIk = p.rang != null && !isNaN(p.rang) ? rangIkon(p.rang) : '';
-      var friss = p.id != null && ruhaFriss[p.id] && Date.now() - ruhaFriss[p.id] < 3000;
-      var r1 = '';
-      if (szerver) {
-        var rt = p.id != null ? ruhaTar[String(p.id)] : null, rIdo = rt && rt.ido ? 'ruha adat: ' + oraPerc(rt.ido) : 'még nincs ruha adat';
-        if (p.id == null) r1 = '<td></td>';
-        else if (ruhaFolyik[p.id] || ((ruhaIdozito || ruhaSzunet) && ruhaSor.indexOf(p.id) >= 0)) r1 = '<td class="efp-r1 v" title="betöltésre vár">·</td>';
-        else if (friss) r1 = '<td class="efp-r1 ok" title="Ruha frissítve ' + oraPerc(ruhaFriss[p.id]) + '">✓</td>';
-        else r1 = '<td class="efp-r1" data-efp="ruha1:' + p.id + '" title="' + rIdo + ' · frissítés (1 profil)">↻</td>';
-      }
       var valthato = jog && p.id != null && en != null && (p.rang == null || p.rang < en);
-      t2 += '<tr data-cella="' + p.cella + '" class="' + (p.cella < 0 ? 'nl ' : '') + (kijelolt[p.id] ? 'kij' : '') + (friss ? ' efp-friss' : '') + '"' + cim + '>' +
+      t2 += '<tr data-cella="' + p.cella + '" class="' + (p.cella < 0 ? 'nl ' : '') + (kijelolt[p.id] ? 'kij' : '') + '"' + cim + '>' +
         (jog ? '<td>' + (p.id != null ? '<span class="efp-jel' + (kijelolt[p.id] ? ' be' : '') + '" data-efp="jel:' + p.id + '"></span>' : '') + '</td>' : '') +
         '<td>' + dot + '</td><td>' + (valthato ? '<span class="efp-rgomb" data-efp="rangv:' + p.id + '" title="rang változtatása">' + (rIk || '?') + '</span>' : rIk) + '</td><td>' + osztIkon(p.osztaly) + '</td><td>' + nev +
-        '</td><td class="efp-varos">' + varosHtml(p) + '</td><td class="r">' + (p.szint || '') + '</td><td>' + ep + '</td>' + ru + r1 + '</tr>';
+        '</td><td class="efp-varos">' + varosHtml(p) + '</td><td class="r">' + (p.szint || '') + '</td><td>' + ep + '</td>' + ru + '</tr>';
     });
     h.push('<div class="efp-tbl gorget">' + t2 + '</table></div>');
     return h.join('');
@@ -13258,7 +13673,7 @@ var ErodharcMag = (function () {
   }
   var EH_MAX = 9, EH_NAP = 14 * 86400e3;
   var ehArch = olvas('eh_archiv', null) || { b: {} }, ehSor = [], ehIdozito = null, ehSzunet = false, ehUtolso = 0, ehAll = { fut: false, hiba: '', kesz: 0, ossz: 0, megallt: '' };
-  var varhSzuro = 'mind', ehKeres = 0;
+  var ehKeres = 0;
   var ING_SVG = '<svg width="9" height="11" viewBox="0 0 9 11" style="vertical-align:-1px"><path d="M4.5 0.5 L8 4 H5.5 V7 H8 L4.5 10.5 L1 7 H3.5 V4 H1 Z" fill="#fff"/></svg>';
   function ehTisztit() { var h = Date.now() - EH_NAP, v = false; Object.keys(ehArch.b).forEach(function (k) { if (!ehArch.b[k] || ehArch.b[k].ido < h) { delete ehArch.b[k]; v = true; } }); return v; }
   function ehMent() { ehTisztit(); ir('eh_archiv', ehArch); }
@@ -13275,23 +13690,18 @@ var ErodharcMag = (function () {
     ehArch.b[String(bid)] = { ido: (st.result_date || 0) * 1000, fort: st.fort_id, erod: r.fortname || '', j: j };
     return true;
   }
-  function ehHianyzik(F) { return (F && F.lista ? F.lista : []).filter(function (p) { return p.id != null && !ehAdat(p.id).length; }).length; }
   function ehLeall(ok) { clearInterval(ehIdozito); ehIdozito = null; ehAll.fut = false; ehSzunet = false; ehSor = []; ehAll.megallt = ok || ''; ehMent(); valtozott = true; }
   function ehLepes() {
-    var F = felkTarolo ? felkLista(felkTarolo) : null;
-    if (F && !ehHianyzik(F)) { ehLeall('mind'); return; }
     var bid = ehSor.shift();
     if (bid == null) { ehLeall('vege'); return; }
     ehUtolso = Date.now();
     try {
       W.Ajax.remoteCallMode('fort_battleresultpage', 'get_battle', { battle_id: bid }, csVedett(function (v) {
         try {
-          if (v && !v.error && ehBattleTarol(bid, v)) { ehAll.kesz++; if (ehArch.b[String(bid)].ido < Date.now() - EH_NAP) { ehLeall('regi'); return; } }
+          if (v && !v.error && ehBattleTarol(bid, v)) { ehAll.kesz++; if (ehArch.b[String(bid)].ido < Date.now() - EH_NAP) { ehArch.regi = Math.max(ehArch.regi || 0, bid); ehLeall('regi'); return; } }
           else ehAll.hiba = 'a ' + bid + '. harc nem jött meg';
         } catch (e) { hiba('EH harc', e); }
         ehMent(); valtozott = true;
-        var F2 = felkTarolo ? felkLista(felkTarolo) : null;
-        if (F2 && !ehHianyzik(F2)) ehLeall('mind');
       }, "fegyverbe:válasz remoteCallMode"));
     } catch (e) { hiba('EH kérés', e); ehLeall('hiba'); }
     if (!ehSor.length) { clearInterval(ehIdozito); ehIdozito = null; setTimeout(function () { if (!ehIdozito && !ehSzunet) { ehAll.fut = false; valtozott = true; } }, 2500); }
@@ -13313,11 +13723,10 @@ var ErodharcMag = (function () {
           var html = v && (v.page || (typeof v === 'string' ? v : '')) || '', re = /CemeteryWindow\.open\(\s*(\d+)\s*,\s*(\d+)\s*\)/g, m, ids = [];
           while ((m = re.exec(html)) && ids.length < EH_MAX) ids.push(Number(m[2]));
           ehTisztit();
-          ehSor = ids.filter(function (b) { return !ehArch.b[String(b)]; });
+          ehSor = ids.filter(function (b) { return !ehArch.b[String(b)] && b > (ehArch.regi || 0); });
           ehAll.ossz = ids.length;
           if (!ids.length) { ehAll.hiba = 'a harclista üres vagy nem olvasható'; ehLeall('hiba'); return; }
-          var F = felkTarolo ? felkLista(felkTarolo) : null;
-          if (!ehSor.length || (F && !ehHianyzik(F))) { ehLeall(ehSor.length ? 'mind' : 'megvan'); return; }
+          if (!ehSor.length) { ehLeall('megvan'); return; }
           ehIndit();
         } catch (e) { hiba('EH lista', e); ehLeall('hiba'); }
       }, "fegyverbe:válasz remoteCallMode"));
@@ -13331,99 +13740,44 @@ var ErodharcMag = (function () {
   var NAP_RAG = ['', 'jén', 'án', 'án', 'én', 'én', 'án', 'én', 'án', 'én', 'én', 'én', 'én', 'án', 'én', 'én', 'án', 'én', 'án', 'én', 'án', 'én', 'én', 'án', 'én', 'én', 'án', 'én', 'án', 'én', 'án', 'én'];
   function napRagos(ms) { var c = napCim(ms), d = new Date(ms).getDate(); return c.slice(0, -1) + '-' + NAP_RAG[d]; }
   function napCim(ms) { var d = new Date(ms), H = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.']; return H[d.getMonth()] + ' ' + d.getDate() + '.'; }
-  function varhHtml(t) {
-    var F = felkLista(t), h = [];
-    if (!F || F.forras !== 'szerver') return '<div class="efp-b kiem"><h4>Adat</h4><div>Még nem jött adat a játéktól. Kattints a Felkészülés fülön a Lista gombra.</div></div>';
-    var l = F.lista, legujabb = Object.keys(ehArch.b).reduce(function (a, k) { return Math.max(a, ehArch.b[k].ido || 0); }, 0);
-    var nHarc = Object.keys(ehArch.b).length;
-    l.forEach(function (p) {
-      var e = ehAdat(p.id); p.eh = e; p.eh0 = e[0] || null;
-      p.varh = p.eh0 ? p.eh0.hp : p.eletMax || 0;
-      var hs = e.map(function (x) { return x.hp; }).filter(function (x) { return x > 0; });
-      p.valt = hs.length > 1 && Math.max.apply(null, hs) > 2 * Math.min.apply(null, hs);
-      p.legjobb = hs.length ? Math.max.apply(null, hs) : 0;
+  function ehOssz(id) {
+    var e = ehAdat(id), o = { n: e.length, ok: 0, hit: 0, love: 0, dodge: 0, ra: 0, elt: null }; if (!e.length) return null;
+    e.forEach(function (x) {
+      o.ok += x.ok || 0; o.hit += x.hit || 0; o.love += (x.hit || 0) + (x.miss || 0); o.dodge += x.dodge || 0; o.ra += (x.dodge || 0) + (x.th || 0);
     });
-    var ehL = l.filter(function (p) { return p.eh0; }), moL = l.filter(function (p) { return !p.eh0; }), vL = l.filter(function (p) { return p.valt; });
-    var ossz = l.reduce(function (a, p) { return a + (p.varh || 0); }, 0), most = l.reduce(function (a, p) { return a + (p.eletMax || 0); }, 0);
-    var ehOssz = ehL.reduce(function (a, p) { return a + p.varh; }, 0), nUj = ehL.filter(function (p) { return p.eh0.ido === legujabb; }).length;
-    var plusz = vL.reduce(function (a, p) { return a + Math.max(0, p.legjobb - p.varh); }, 0);
-    var gc = ehIdozito ? 'Korábbi EH: ' + ehAll.kesz + ' / ' + (ehAll.kesz + ehSor.length) + ' harc … ⏸' : ehSzunet && ehSor.length ? 'Korábbi EH: folytatás · még ' + ehSor.length :
-      ehAll.fut ? 'Korábbi EH: lista …' : nHarc ? 'Korábbi EH: ' + nHarc + ' harc · ' + napCim(legujabb) + ' ⟳' : 'Korábbi EH letöltése ⟳';
-    var gb = 'A korábbi erődharcok életereje a szerver archívumából (Legutóbbi harcok). 1 kérés a listára, utána harconként 1 kérés 2 mp-enként, csak ami még nincs meg; legfeljebb ' + EH_MAX + ' harc, 14 nap. Megáll, ha minden bajtársról van adat. Futás közben érintésre szünetel.';
-    var nHi = ehHianyzik(F);
-    h.push('<div class="efp-fej"><span><b>Bajtársak ' + l.length + '</b> · várható erődharc életerő, a legutóbbi harcok alapján</span>' +
-      '<span class="efp-frs"><span class="chip' + (ehIdozito ? ' a' : '') + '" data-efp="eh" title="' + esc(gb) + '">' + gc + '</span>' +
-      '<span class="chip" data-efp="frissites" title="Bajtársak lista frissítése: 1 lekérdezés">Lista: <span id="efp-kor"></span> ⟳</span></span></div>');
-    if (ehIdozito && nHi) h.push('<div class="efp-src" style="text-align:right">Még ' + nHi + ' bajtársról nincs adat; ha mind megvan, a letöltés magától megáll.</div>');
-    else if (!ehAll.fut && ehAll.megallt === 'mind') h.push('<div class="efp-src" style="text-align:right">Mind a ' + l.length + ' bajtársról van adat; a többi harcot nem kellett letölteni.</div>');
-    if (ehAll.hiba) h.push('<div class="efp-src" style="text-align:right;color:#7a0f0a">' + esc(ehAll.hiba) + '</div>');
-    if (!nHarc && !ehAll.fut) {
-      h.push('<div class="efp-ures"><b>A korábbi erődharcok adatai még nincsenek letöltve</b><br><span class="efp-src">A szerver archívumából (Legutóbbi harcok): 1 kérés a listára, utána harconként 1 kérés, 2 mp-enként, legfeljebb ' + EH_MAX + ' harc (kb. 20 mp). Utána csak az új harcokat kéri le.</span><br><span class="chip a" data-efp="eh" style="margin-top:6px;display:inline-block">Korábbi EH letöltése ⟳</span></div>' +
-        '<div class="efp-src" style="margin-top:3px">Addig a táblázat a mostani életerőt mutatja (piros).</div>');
+    o.e0 = e[0]; o.atl = Math.round(o.ok / o.n); o.tal = o.love ? o.hit / o.love * 100 : null; o.kit = o.ra ? o.dodge / o.ra * 100 : null;
+    var hs = e.map(function (x) { return x.hp; }).filter(function (x) { return x > 0; });
+    if (hs.length > 1 && Math.max.apply(null, hs) > 2 * Math.min.apply(null, hs)) {
+      o.elt = e.reduce(function (a, x) { return x.hp > 0 && (!a || Math.abs(x.hp - o.e0.hp) > Math.abs(a.hp - o.e0.hp)) ? x : a; }, null);
     }
-    h.push('<div class="efp-vb">' +
-      '<div title="A legutóbbi harc értéke, ha van; különben a mostani életerő"><div class="k">Várható életerő (összesen)</div><div class="v">' + fmt(ossz) + '</div><div class="k">most: ' + fmt(most) + '</div></div>' +
-      '<div><div class="k">EH adatból</div><div class="v" style="color:#5e2f7a">' + ehL.length + ' fő</div><div class="k">' + (legujabb ? napCim(legujabb) + ': ' + nUj + ' · régebbi: ' + (ehL.length - nUj) : '-') + '</div></div>' +
-      '<div title="Erősen változó: a legkisebb és legnagyobb érték között több mint kétszeres különbség az elmúlt harcokban. A legutóbbi érték számít."><div class="k">Erősen változó <span class="efp-ing">' + ING_SVG + '</span></div><div class="v" style="color:#b35a00">' + vL.length + ' fő</div><div class="k">' + (vL.length ? 'a jobbik értékükkel: +' + fmt(plusz) : '-') + '</div></div>' +
-      '<div><div class="k">Mostani értékkel</div><div class="v" style="color:#a3150d">' + moL.length + ' fő</div><div class="k">nincs EH adat ' + (nHarc ? nHarc + ' harcból' : '') + '</div></div></div>');
-    var pe = ossz ? Math.round(ehOssz / ossz * 100) : 0;
-    h.push('<div class="efp-vsav" title="lila: EH adatból · piros: mostani életerő (napközbeni ruhával, harcban több lehet)"><span style="width:' + pe + '%;background:#6b3c86"></span><span style="width:' + (100 - pe) + '%;background:#b3201a"></span></div>');
-    var nNo = l.filter(function (p) { return p.erodnel === false; }).length;
-    var SZ = [['mind', 'Mind'], ['eh', 'EH adat · ' + ehL.length], ['most', 'Csak most · ' + moL.length], ['nincsott', 'Nincs ott · ' + nNo]];
-    h.push('<div class="efp-tobor"><span>' + SZ.map(function (z) { return '<span class="chip' + (varhSzuro === z[0] ? ' a' : '') + '" data-efp="vszuro:' + z[0] + '">' + z[1] + '</span>'; }).join('') + '</span></div>');
-    var s = l.filter(function (p) { return varhSzuro === 'eh' ? p.eh0 : varhSzuro === 'most' ? !p.eh0 : varhSzuro === 'nincsott' ? p.erodnel === false : true; })
-      .sort(function (a, b) { return (b.varh || 0) - (a.varh || 0) || (String(a.nev).toLowerCase() < String(b.nev).toLowerCase() ? -1 : 1); });
-    var t2 = '<table><tr><th>Oszt.</th><th>Név</th><th class="r">Szint</th><th>Várható életerő</th><th>Forrás</th><th class="r">Most</th><th class="r">Fegyver</th><th class="r" title="az utolsó EH-ban okozott sebzés">Okozott</th><th class="r" title="az utolsó EH-ban: talált / összes lövés">Talált</th><th class="r" title="az utolsó EH-ban: kitért / rá leadott találatok és kitérések">Kitért</th></tr>';
-    s.forEach(function (p) {
-      var e0 = p.eh0, nev = p.id != null ? '<a class="efp-nev efp-nevk" data-efp="profil:' + p.id + '">' + esc(p.nev) + '</a>' : esc(p.nev);
-      var hp = p.varh || 0, sav = '<span class="efp-ep k ' + (e0 ? 'eh' : 'mo') + '"><span class="efp-epb" style="width:100%"></span><span class="efp-ept">' + fmt(hp) + '</span></span>';
-      var bub = [];
-      if (e0) {
-        if (p.valt) {
-          var elt = p.eh.reduce(function (a, x) { return x.hp > 0 && (!a || Math.abs(x.hp - e0.hp) > Math.abs(a.hp - e0.hp)) ? x : a; }, null);
-          if (elt) bub.push('↕ ' + napRagos(elt.ido) + ' még ' + fmt(elt.hp) + ' ÉP volt');
-        }
-        if (legujabb && e0.ido < legujabb) bub.push('az utolsó harcot kihagyta');
-      } else {
-        bub.push('Nincs EH adat ' + (nHarc ? 'az utolsó ' + nHarc + ' harcból' : '(még nincs letöltve)') + '. Ez a mostani életerő a jelenlegi ruhával, erődharc ruhában több lehet.');
-        var ru = p.id != null ? ruhaErtek(p.id) : null;
-        if (ru && ru.health) bub.push('Ruhabónusz: ÉP +' + ru.health);
-      }
-      var src = e0 ? napCim(e0.ido) + ' ' + esc(e0.erod) + (legujabb && e0.ido < legujabb ? ' ⓘ' : '') : 'nincs EH adat' + (p.erodnel === false ? ' · nincs ott' : '');
-      t2 += '<tr data-cella="' + p.cella + '" class="' + (p.erodnel === false ? 'nl' : '') + '"' + (bub.length ? ' title="' + esc(bub.join('\n')) + '"' : '') + '><td>' + osztIkon(p.osztaly) + '</td><td>' + nev + '</td><td class="r">' + (p.szint || '') + '</td>' +
-        '<td>' + sav + (p.valt ? '<span class="efp-ing">' + ING_SVG + '</span>' : '') + (e0 ? '' : ' <span class="efp-src">most</span>') + '</td><td class="efp-src">' + src + '</td>' +
-        '<td class="r">' + (p.eletMax ? fmt(p.eletMax) : '') + '</td><td class="r">' + (e0 && e0.wmax ? e0.wmin + '-' + e0.wmax : '-') + '</td>' +
-        '<td class="r">' + (e0 ? fmt(e0.ok) : '-') + '</td><td class="r">' + (e0 ? e0.hit + ' / ' + (e0.hit + e0.miss) : '-') + '</td><td class="r">' + (e0 ? e0.dodge + ' / ' + (e0.dodge + e0.th) : '-') + '</td></tr>';
-    });
-    h.push('<div class="efp-tbl gorget">' + t2 + '</table></div>');
-    return h.join('');
+    return o;
   }
   var felkMod = false, felkTarolo = null, harcAllapot = false;
   function panelFrissit(kenyszer) {
     if (!panelNyitva()) return;
     var A = aktivAllapot(), harc = !!(harcAllapot && A && A.jatekosok.length);
-    if (harc && (panelFul === 'felk' || panelFul === 'varh')) { panelFul = 'most'; panelMeret(); }
+    if (harc && panelFul === 'felk') { panelFul = 'most'; panelMeret(); }
     if (!harc && felkMod && panelFul === 'most') { panelFul = 'felk'; panelMeret(); }
     var elso = harc ? ['most', 'Most'] : ['felk', 'Felkészülés'];
     var html = '<div class="efp-fulek"><span class="efp-ful' + (panelFul === elso[0] ? ' a' : '') + '" data-efp="ful:' + elso[0] + '">' + elso[1] + '</span>' +
-      (harc ? '' : '<span class="efp-ful' + (panelFul === 'varh' ? ' a' : '') + '" data-efp="ful:varh" title="A bajtársak várható erődharc életereje a legutóbbi harcok alapján">Várható erő</span>') +
       '<span class="efp-ful' + (panelFul === 'stat' ? ' a' : '') + '" data-efp="ful:stat"' + (harc ? '' : ' style="opacity:.55"') + '>Statisztika</span></div>' +
-      '<div class="efp-tart' + ((harc && panelFul === 'stat') || (!harc && (panelFul === 'felk' || panelFul === 'varh') && felkTarolo) ? ' tablas' : '') + '">' +
+      '<div class="efp-tart' + ((harc && panelFul === 'stat') || (!harc && panelFul === 'felk' && felkTarolo) ? ' tablas' : '') + '">' +
       (harc ? (panelFul === 'stat' ? statHtml(A) : mostHtml(A)) :
         panelFul === 'felk' && felkTarolo ? felkHtml(felkTarolo) :
-        panelFul === 'varh' && felkTarolo ? varhHtml(felkTarolo) :
         '<div class="lab">' + (panelFul === 'stat' ? 'A statisztika a harc indulásakor jelenik meg.' : 'Nincs nyitott erődharc ablak.') + '</div>') + '</div>' +
       '<div class="efp-alja"><div class="efp-grip" title="Húzd a magasság állításához"><span></span></div>' + '<div class="efp-alairas">Crafted with <span>\u2665</span> by smcZ</div></div>';
     if (kenyszer || html !== utolsoPanel) {
       var sc = panel.gyoker.querySelector('.efp-tart'), top = sc ? sc.scrollTop : 0, tb = panel.gyoker.querySelector('.efp-tbl.gorget'), ttop = tb ? tb.scrollTop : 0;
+      var ke = panel.gyoker.querySelector('.efp-keres'), fok = ke && document.activeElement === ke ? [ke.selectionStart, ke.selectionEnd] : null;
       panel.gyoker.innerHTML = html; utolsoPanel = html;
+      if (fok && (ke = panel.gyoker.querySelector('.efp-keres'))) { try { ke.focus({ preventScroll: true }); ke.setSelectionRange(fok[0], fok[1]); } catch (e) { } }
       var sc2 = panel.gyoker.querySelector('.efp-tart'); if (sc2) sc2.scrollTop = top;
       var tb2 = panel.gyoker.querySelector('.efp-tbl.gorget'); if (tb2) tb2.scrollTop = ttop;
       if (sorJelolt != null) sorJelol(sorJelolt, true);
     }
     var kk = panel.gyoker.querySelector('#efp-kor'), fr = felkTarolo ? eloAdat[felkFortId(felkTarolo)] : null;
     if (kk) { var mp = fr && fr.ido ? Math.max(0, Math.round((Date.now() - fr.ido) / 1000)) : null; kk.textContent = mp == null ? 'natív' : mp < 120 ? mp + ' mp-e' : Math.round(mp / 60) + ' perce'; }
-    panelCim(harc ? (panelFul === 'stat' ? 'Statisztika' : 'Most') + ' \u00b7 ' + (A.kor ? A.kor + '. kör' : 'erődharc') : panelFul === 'varh' ? 'Várható erő' : 'Felkészülés');
+    panelCim(harc ? (panelFul === 'stat' ? 'Statisztika' : 'Most') + ' \u00b7 ' + (A.kor ? A.kor + '. kör' : 'erődharc') : 'Felkészülés');
   }
   var rejtettFrissites = 0;
   function frissit() {
@@ -13446,14 +13800,14 @@ var ErodharcMag = (function () {
       harcAllapot = harcban;
       if (!harcban) {
         if (reteg && reteg.parentNode) { ['zona', 'eger'].forEach(function (n) { beallit(n, ''); }); }
-        nativBuborek(false); cimSav(t, null);
+        nativBuborek(false); cimSav(t, null); kiemRajz(); kozbenRajz();
         var ab = felkAblak(t);
         felkMod = !!(ab && ab.querySelector('.fort_battle_playerlist_list'));
         felkTarolo = felkMod ? t : null;
         if (felkMod) rangOlvas(felkFortId(t));
         if (felkMod) {
           biztositGombok(t); biztositReteg(t); figyelEger(t);
-          beallit('felk', felkJelek(t, felkLista(t)));
+          var fl = felkLista(t); beallit('felk', elottJelek(t, fl) + felkJelek(t, fl));
         } else if (reteg && alReteg.felk) beallit('felk', '');
         panelFrissit(false);
         return;
@@ -13465,6 +13819,9 @@ var ErodharcMag = (function () {
       biztositGombok(t);
       biztositReteg(t);
       figyelEger(t);
+      lapNev();
+      kozbenRajz();
+      kiemRajz();
       var m = arnyek[aktivFort];
       if (valtozott || !utolso.hasOwnProperty('zona')) {
         beallit('zona', beall.zona && m && m.kesz ? zonaSvg(A, m) : '');
@@ -13485,12 +13842,38 @@ var ErodharcMag = (function () {
   ['mouseup', 'pointerup'].forEach(function (ev) { document.addEventListener(ev, csVedett(function () { try { if (panelNyitva() && !fogoAktiv) panelHelyMent(); } catch (e) { } }, "fegyverbe:ev"), true); });
     }
     let indult = false, masFut = false, kiSzolt = false, varo = 0;
-    function indit() {
-        if (!K.be("fegyver") || indult || masFut) return;
+    let korai = null;
+    function koraiFigyel() {
         const XP = K.W.XMLHttpRequest && K.W.XMLHttpRequest.prototype;
-        if (XP && XP.__efHorog) { masFut = true; K.jelez(); return; }
+        if (korai || !XP || XP.__efHorog) return;
+        const info = new WeakMap(), o = XP.open, s = XP.send, k = korai = { tar: [], cel: null, el: true };
+        const open = function (m, u) { if (k.el) { try { info.set(this, String(u)); } catch (e) {  } } return o.apply(this, arguments); };
+        const send = function (body) {
+            try {
+                const u = k.el ? info.get(this) : null;
+                if (u && /fort_battlepage|getfortmap/.test(u)) {
+                    const b = typeof body === "string" ? body : "", f = /fort_id=(\d+)/.exec(b) || /fort_id=(\d+)/.exec(u) || /getfortmap\/(\d+)/.exec(u);
+                    if (f) this.addEventListener("load", csVedett(() => {
+                        if (k.dob) return;
+                        if (k.cel) k.cel(u, f[1], this); else if (k.tar.length < 30) k.tar.push([u, f[1], this]);
+                    }, "fegyverbe:korai"));
+                }
+            } catch (e) {  }
+            return s.apply(this, arguments);
+        };
+        XP.open = open; XP.send = send;
+        k.le = () => { k.el = false; if (XP.open === open) XP.open = o; if (XP.send === send) XP.send = s; };
+    }
+    const koraiDob = () => { if (korai) { korai.le(); korai.dob = true; korai.tar = []; } };
+    const koraiAtad = cel => { if (!korai) return; korai.cel = cel; korai.tar.splice(0).forEach(x => cel(x[0], x[1], x[2])); };
+    function indit() {
+        if (!K.be("fegyver")) { koraiDob(); return; }
+        if (indult || masFut) return;
+        const XP = K.W.XMLHttpRequest && K.W.XMLHttpRequest.prototype;
+        if (XP && XP.__efHorog) { masFut = true; koraiDob(); K.jelez(); return; }
         indult = true;
-        try { eredeti(); } catch (e) { console.log("[" + K.NEV + "] fegyverbe", e); }
+        if (korai) korai.le();
+        try { eredeti(koraiAtad); } catch (e) { console.log("[" + K.NEV + "] fegyverbe", e); }
     }
     function frissit() {
         if (!K.be("fegyver")) {
@@ -13503,6 +13886,7 @@ var ErodharcMag = (function () {
         if (indult || masFut || varo) return;
         const nez = () => { const W = K.W; if (W.EventHandler && W.Game && W.wman) { setTimeout(indit, 5000); return; } if (varo++ < 240) setTimeout(nez, 500); };
         varo = 1;
+        koraiFigyel();
         nez();
     }
     function allapot() {
@@ -30629,9 +31013,9 @@ function modulPiacterkep(K) {
     function ikonAllapot() {
         if (!ikonEl) return;
         const sz = ikonEl.querySelector("[data-ptk-szam]");
-        const db = adat.allapot === "kesz" ? adat.varosok.length : 0;
+        const db = adat.allapot === "kesz" || adat.allapot === "tolt" ? adat.varosok.length : 0;
         if (sz) { sz.textContent = db > 99 ? "99+" : db ? String(db) : ""; sz.style.display = db ? "" : "none"; }
-        ikonEl.style.background = adat.allapot === "tolt" ? "#2f6f3e" : "#5a4632";
+        csMenuFut(ikonEl, adat.allapot === "tolt");
     }
     function ikonFel() {
         if (document.getElementById(IKON_ID)) return;
@@ -30641,7 +31025,8 @@ function modulPiacterkep(K) {
         l.title = "Piactérkép";
         l.setAttribute("role", "button");
         l.setAttribute("aria-label", "Piactérkép megnyitása");
-        l.style.cssText = "position:relative;background:#5a4632;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none";
+        l.style.cssText = "position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none";
+        csMenuLap(l);
         l.innerHTML = IKON + '<span data-ptk-szam style="display:none;position:absolute;right:0;bottom:0;min-width:13px;max-width:25px;height:13px;padding:0 2px;box-sizing:border-box;border-radius:7px;overflow:hidden;background:#2f6b2a;color:#fff;font:bold 9px/13px Arial,sans-serif;text-align:center;pointer-events:none"></span>';
         l.addEventListener("click", csVedett(e => { e.stopPropagation(); nyit(); }, "piacterkep:click"));
         if (!K.menuBe("ptk", 10, K.menuDoboz(IKON_ID, l))) return;
